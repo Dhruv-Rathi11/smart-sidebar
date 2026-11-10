@@ -1,0 +1,12 @@
+import { spawn } from 'node:child_process';
+
+const cmd = process.platform === 'win32' ? 'astro.cmd' : 'astro';
+const child = spawn(cmd, ['build'], {
+  stdio: 'inherit',
+  shell: true,
+  env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
+});
+
+child.on('exit', (code) => {
+  process.exit(code ?? 0);
+});
