@@ -27,3 +27,4 @@ export type Msg =
   | { type: 'TOGGLE_BAR' }
   | { type: 'PLAY_SOUND' }
   | { type: 'POMODORO_ACTION'; action: 'start' | 'pause' | 'resume' | 'reset' | 'skip' };
+

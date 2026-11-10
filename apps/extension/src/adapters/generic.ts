@@ -39,7 +39,7 @@ export class GenericMediaAdapter implements MediaAdapter {
   play(): boolean {
     const media = this.getMediaElement();
     if (media && media.paused) {
-      media.play().catch(() => {});
+      media.play().catch(() => { });
       return true;
     }
     return false;
@@ -57,7 +57,7 @@ export class GenericMediaAdapter implements MediaAdapter {
   togglePlay(): boolean {
     const media = this.getMediaElement();
     if (media) {
-      if (media.paused) media.play().catch(() => {});
+      if (media.paused) media.play().catch(() => { });
       else media.pause();
       return true;
     }

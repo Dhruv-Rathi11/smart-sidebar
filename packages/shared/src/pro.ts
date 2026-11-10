@@ -36,3 +36,4 @@ export const PRO_FEATURES: Record<ProFeature, { name: string; description: strin
 export function isProFeature(feature: string): feature is ProFeature {
   return feature in PRO_FEATURES;
 }
+
