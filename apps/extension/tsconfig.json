@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["chrome", "wxt/client"],
+    "paths": {
+      "@/*": ["src/*"],
+      "@slimbar/shared": ["../../packages/shared/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*", "wxt.config.ts", "tests/**/*"]
+}

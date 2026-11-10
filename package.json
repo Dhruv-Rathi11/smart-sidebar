@@ -1,0 +1,37 @@
+{
+  "name": "slimbar-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SlimBar: A free-core, privacy-first Chrome (Manifest V3) extension.",
+  "scripts": {
+    "dev:ext": "pnpm --filter @slimbar/extension dev",
+    "dev:api": "pnpm --filter @slimbar/api dev",
+    "dev:web": "pnpm --filter @slimbar/web dev",
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9.17.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.3.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.19.1",
+    "vitest": "^2.1.8"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml}": [
+      "prettier --write"
+    ]
+  }
+}

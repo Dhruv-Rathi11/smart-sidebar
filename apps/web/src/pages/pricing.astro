@@ -1,0 +1,73 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Pricing & Plans" description="Free forever core features with an optional Pro upgrade for power users.">
+  <section style="padding: 70px 0 40px 0; text-align: center;">
+    <div class="container">
+      <h1 style="font-size: 2.8rem; font-weight: 800; margin-bottom: 12px;">Simple, Fair Pricing</h1>
+      <p style="color: var(--text-secondary); font-size: 1.15rem; max-width: 580px; margin: 0 auto 48px auto;">
+        The core SlimBar extension is 100% free and private. Upgrade to Pro for cross-device encrypted sync and unlimited profiles.
+      </p>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; text-align: left; max-width: 900px; margin: 0 auto;">
+        <!-- Free Tier -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 32px; display: flex; flex-direction: column;">
+          <h2 style="font-size: 1.4rem; margin-bottom: 8px;">SlimBar Free</h2>
+          <div style="font-size: 2.4rem; font-weight: 800; margin-bottom: 16px;">
+            ₹0 <span style="font-size: 1rem; color: var(--text-secondary); font-weight: 400;">forever</span>
+          </div>
+          <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 24px;">
+            Everything you need for daily focus, cross-tab music, and distraction-free browsing.
+          </p>
+
+          <ul style="list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 0.9rem; margin-bottom: 32px; flex: 1;">
+            <li>✓ 44px slim bar overlay + Shadow DOM isolation</li>
+            <li>✓ Universal music control (YouTube, Spotify, YT Music)</li>
+            <li>✓ Clock, Pomodoro timer & sound alerts</li>
+            <li>✓ Tasks list & auto-saving scratchpad notes</li>
+            <li>✓ 1 Google Calendar account integration</li>
+            <li>✓ LeetCode streak & GitHub dev widgets</li>
+            <li>✓ 100% private, local on-device storage</li>
+          </ul>
+
+          <a href="/waitlist" class="btn btn-secondary" style="text-align: center; justify-content: center;">
+            Install Free
+          </a>
+        </div>
+
+        <!-- Pro Tier -->
+        <div style="background: var(--bg-card); border: 2px solid var(--accent); border-radius: 14px; padding: 32px; display: flex; flex-direction: column; position: relative;">
+          <div style="position: absolute; top: -12px; right: 24px; background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; text-transform: uppercase;">
+            Most Popular
+          </div>
+          <h2 style="font-size: 1.4rem; margin-bottom: 8px;">SlimBar Pro</h2>
+          <div style="font-size: 2.4rem; font-weight: 800; margin-bottom: 4px;">
+            ₹99 <span style="font-size: 1rem; color: var(--text-secondary); font-weight: 400;">/ month</span>
+          </div>
+          <div style="font-size: 0.85rem; color: #10b981; margin-bottom: 16px;">
+            or ₹799 / year (save 33%) • Lifetime ₹1,999
+          </div>
+          <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 24px;">
+            For power developers and students who work across multiple laptops and desktops.
+          </p>
+
+          <ul style="list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 0.9rem; margin-bottom: 32px; flex: 1;">
+            <li>✓ <strong>All Free tier features</strong></li>
+            <li>✓ End-to-end encrypted cloud sync (AES-GCM-256)</li>
+            <li>✓ Unlimited custom profiles (Study, Work, Gaming)</li>
+            <li>✓ Multiple Google & Outlook calendar accounts</li>
+            <li>✓ Advanced Pomodoro analytics & custom sounds</li>
+            <li>✓ Activate on up to 3 browsers simultaneously</li>
+            <li>✓ Priority email support</li>
+          </ul>
+
+          <a href="/waitlist" class="btn btn-primary" style="text-align: center; justify-content: center;">
+            Join Pro Waitlist (Early Bird Offer)
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>
+

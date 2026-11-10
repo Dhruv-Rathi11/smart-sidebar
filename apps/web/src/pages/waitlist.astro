@@ -1,0 +1,111 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Join the Early Access Waitlist">
+  <section style="padding: 80px 0; max-width: 520px; margin: 0 auto;">
+    <div class="container" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 36px;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <span style="font-size: 2.2rem;">⚡</span>
+        <h1 style="font-size: 1.8rem; font-weight: 700; margin-top: 8px;">Get Early Access</h1>
+        <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 6px;">
+          Be among the first 100 beta testers to try SlimBar before the Chrome Web Store launch.
+        </p>
+      </div>
+
+      <form id="waitlist-form" style="display: flex; flex-direction: column; gap: 16px;">
+        <div>
+          <label for="email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;">
+            Email address
+          </label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            required
+            placeholder="you@college.edu or dev@work.com"
+            style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: #0f172a; color: #fff; font-size: 0.95rem; outline: none;"
+          />
+        </div>
+
+        <div>
+          <label for="source" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;">
+            Primary usage
+          </label>
+          <select
+            id="source"
+            name="source"
+            style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: #0f172a; color: #fff; font-size: 0.95rem; outline: none;"
+          >
+            <option value="student_coder">Student / LeetCode & College (AOC)</option>
+            <option value="software_developer">Working Software Engineer</option>
+            <option value="freelancer_remote">Freelancer / Remote Worker</option>
+            <option value="other">General Productivity</option>
+          </select>
+        </div>
+
+        <!-- Cloudflare Turnstile container -->
+        <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-theme="dark" style="margin: 8px 0;"></div>
+
+        <button type="submit" id="submit-btn" class="btn btn-primary" style="justify-content: center; padding: 12px; font-size: 1rem;">
+          Reserve My Spot ⚡
+        </button>
+
+        <div id="status-message" style="display: none; font-size: 0.9rem; text-align: center; padding: 10px; border-radius: 6px;"></div>
+      </form>
+
+      <p style="text-align: center; color: var(--text-secondary); font-size: 0.8rem; margin-top: 18px;">
+        Zero spam. We will only email you your installation invite and license key.
+      </p>
+    </div>
+  </section>
+
+  <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <script is:inline>
+    const form = document.getElementById('waitlist-form');
+    const msg = document.getElementById('status-message');
+    const submitBtn = document.getElementById('submit-btn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving spot...';
+
+      const email = document.getElementById('email').value;
+      const source = document.getElementById('source').value;
+      const turnstileInput = form.querySelector('[name="cf-turnstile-response"]');
+      const turnstileToken = turnstileInput ? turnstileInput.value : 'dummy-dev-token';
+
+      try {
+        const res = await fetch('https://api.slimbar.dev/v1/waitlist', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, source, turnstileToken }),
+        });
+
+        const data = await res.json();
+        msg.style.display = 'block';
+
+        if (res.ok) {
+          msg.style.background = 'rgba(16, 185, 129, 0.15)';
+          msg.style.color = '#10b981';
+          msg.textContent = '🎉 You are on the waitlist! Check your inbox for confirmation.';
+          form.reset();
+        } else {
+          msg.style.background = 'rgba(239, 68, 68, 0.15)';
+          msg.style.color = '#ef4444';
+          msg.textContent = data.error || 'Something went wrong. Please try again.';
+        }
+      } catch (err) {
+        msg.style.display = 'block';
+        msg.style.background = 'rgba(239, 68, 68, 0.15)';
+        msg.style.color = '#ef4444';
+        msg.textContent = 'Network error. Please check your connection.';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Reserve My Spot ⚡';
+      }
+    });
+  </script>
+</Layout>
+
