@@ -184,10 +184,12 @@ export function mountBar(
 
   musicBtn.addEventListener('click', () => {
     // Send play/pause toggle to background
-    chrome.runtime?.sendMessage?.({
-      type: 'EXECUTE_MEDIA_COMMAND',
-      payload: { type: 'TOGGLE_PLAY' },
-    });
+    if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+      chrome.runtime.sendMessage({
+        type: 'EXECUTE_MEDIA_COMMAND',
+        payload: { type: 'TOGGLE_PLAY' },
+      });
+    }
   });
 
   midSec.appendChild(musicBtn);
@@ -204,9 +206,9 @@ export function mountBar(
   gearBtn.textContent = '⚙️';
 
   gearBtn.addEventListener('click', () => {
-    if (chrome.runtime?.openOptionsPage) {
+    if (typeof chrome !== 'undefined' && chrome.runtime?.openOptionsPage) {
       chrome.runtime.openOptionsPage();
-    } else {
+    } else if (typeof chrome !== 'undefined' && chrome.runtime?.getURL) {
       window.open(chrome.runtime.getURL('options.html'));
     }
   });
@@ -220,8 +222,18 @@ export function mountBar(
   container.appendChild(strip);
 
   // 3. Listen for Toggle shortcut message from background worker
-  chrome.runtime?.onMessage?.addListener((message) => {
-    if (message?.type === 'TOGGLE_SIDEBAR_VISIBILITY' || message?.type === 'TOGGLE_BAR') {
+  if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+    chrome.runtime.onMessage.addListener((message) => {
+      if (message?.type === 'TOGGLE_SIDEBAR_VISIBILITY' || message?.type === 'TOGGLE_BAR') {
+        toggleBar();
+      }
+    });
+  }
+
+  // Listen for direct Alt+S keyboard shortcut fallback
+  window.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.altKey && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault();
       toggleBar();
     }
   });

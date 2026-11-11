@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import process from 'node:process';
 
 const cmd = process.platform === 'win32' ? 'astro.cmd' : 'astro';
 const child = spawn(cmd, ['build'], {
@@ -10,3 +11,4 @@ const child = spawn(cmd, ['build'], {
 child.on('exit', (code) => {
   process.exit(code ?? 0);
 });
+
