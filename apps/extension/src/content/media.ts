@@ -295,3 +295,4 @@ export function stopMediaDetection(): void {
   }
   window.removeEventListener('message', handleWindowMessage);
 }
+
