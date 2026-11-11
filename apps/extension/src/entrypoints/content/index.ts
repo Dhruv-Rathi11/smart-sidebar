@@ -1,6 +1,7 @@
 import { defineContentScript } from 'wxt/sandbox';
 import { createShadowRootUi } from 'wxt/client';
 import { mountBar } from '@/content/bar';
+import { initMediaDetection } from '@/content/media';
 
 export default defineContentScript({
   matches: ['<all_urls>'],
@@ -8,6 +9,9 @@ export default defineContentScript({
   runAt: 'document_idle',
   allFrames: false,
   async main(ctx) {
+    // Initialize cross-tab media detection in isolated world
+    initMediaDetection();
+
     const ui = await createShadowRootUi(ctx, {
       name: 'slimbar-root',
       position: 'inline',
@@ -19,4 +23,3 @@ export default defineContentScript({
     ui.mount();
   },
 });
-

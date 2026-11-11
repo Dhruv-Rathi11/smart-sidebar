@@ -1,10 +1,9 @@
 import { defineBackground } from 'wxt/sandbox';
 import {
   GlobalMediaState,
-  MediaCommand,
+  MediaState,
   PomodoroMode,
   SESSION_KEYS,
-  STORAGE_KEYS,
   TabMediaState,
 } from '@slimbar/shared';
 import { ALARM_NAMES, setupPeriodicAlarms } from '../lib/alarms';
@@ -13,7 +12,7 @@ import { getPomodoro, setPomodoro } from '../lib/storage';
 export default defineBackground(() => {
   // In-memory cache for fast lookups while worker is alive, backed by chrome.storage.session
   let activeMediaTabId: number | null = null;
-  const tabMediaMap = new Map<number, TabMediaState>();
+  const tabMediaMap = new Map<number, MediaState>();
 
   async function persistMediaState() {
     try {
@@ -34,7 +33,7 @@ export default defineBackground(() => {
         SESSION_KEYS.ACTIVE_MEDIA_TAB,
       ]);
       if (raw[SESSION_KEYS.TAB_MEDIA_STATES]) {
-        const list: TabMediaState[] = raw[SESSION_KEYS.TAB_MEDIA_STATES];
+        const list: MediaState[] = raw[SESSION_KEYS.TAB_MEDIA_STATES];
         tabMediaMap.clear();
         for (const item of list) {
           tabMediaMap.set(item.tabId, item);
@@ -48,26 +47,26 @@ export default defineBackground(() => {
     }
   }
 
-  function getGlobalMediaState(): GlobalMediaState {
-    const tabsWithMedia = Array.from(tabMediaMap.values());
-    const activeTab = activeMediaTabId ? tabMediaMap.get(activeMediaTabId) : null;
-
-    return {
-      activeTabId: activeMediaTabId,
-      activeTrack: activeTab ? activeTab.track : (tabsWithMedia[0]?.track || null),
-      tabsWithMedia,
-    };
+  function getActiveMediaState(): MediaState | null {
+    if (activeMediaTabId && tabMediaMap.has(activeMediaTabId)) {
+      return tabMediaMap.get(activeMediaTabId)!;
+    }
+    // Return first available media tab if any
+    const first = tabMediaMap.values().next().value;
+    return first || null;
   }
 
-  async function broadcastMediaUpdate() {
-    const state = getGlobalMediaState();
+  async function broadcastActiveMediaChanged() {
+    const activeMedia = getActiveMediaState();
     const tabs = await chrome.tabs.query({});
     for (const tab of tabs) {
       if (tab.id) {
-        chrome.tabs.sendMessage(tab.id, {
-          type: 'GLOBAL_MEDIA_STATE_CHANGED',
-          payload: state,
-        }).catch(() => {});
+        chrome.tabs
+          .sendMessage(tab.id, {
+            type: 'ACTIVE_MEDIA_CHANGED',
+            state: activeMedia,
+          })
+          .catch(() => {});
       }
     }
   }
@@ -168,33 +167,65 @@ export default defineBackground(() => {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message || !message.type) return;
 
-    if (message.type === 'TAB_MEDIA_UPDATE' && sender.tab?.id) {
+    // 1. Unified MEDIA_UPDATE (from content/media.ts)
+    if (message.type === 'MEDIA_UPDATE' && sender.tab?.id) {
       const tabId = sender.tab.id;
-      const mediaUpdate: TabMediaState = {
+      const mediaState: MediaState = {
         tabId,
-        adapterName: message.payload.adapterName,
-        track: message.payload.track,
-        lastUpdated: Date.now(),
+        ...message.state,
       };
 
-      tabMediaMap.set(tabId, mediaUpdate);
-      if (message.payload.track.isPlaying) {
+      tabMediaMap.set(tabId, mediaState);
+      if (mediaState.playing) {
         activeMediaTabId = tabId;
       }
 
+      console.log(
+        '[SlimBar ServiceWorker] Media update from tab',
+        tabId,
+        mediaState.title,
+        mediaState.artist,
+        mediaState.playing
+      );
+
       persistMediaState();
-      broadcastMediaUpdate();
+      broadcastActiveMediaChanged();
       sendResponse({ success: true });
       return true;
     }
 
-    if (message.type === 'GET_GLOBAL_MEDIA_STATE') {
-      sendResponse(getGlobalMediaState());
+    // 2. Tab media gone (no elements or navigation)
+    if (message.type === 'MEDIA_GONE' && sender.tab?.id) {
+      const tabId = sender.tab.id;
+      console.log('[SlimBar ServiceWorker] Media gone from tab', tabId);
+      tabMediaMap.delete(tabId);
+      if (activeMediaTabId === tabId) {
+        activeMediaTabId = null;
+        for (const [id, s] of tabMediaMap.entries()) {
+          if (s.playing) {
+            activeMediaTabId = id;
+            break;
+          }
+        }
+        if (!activeMediaTabId && tabMediaMap.size > 0) {
+          activeMediaTabId = tabMediaMap.keys().next().value ?? null;
+        }
+      }
+      persistMediaState();
+      broadcastActiveMediaChanged();
+      sendResponse({ success: true });
       return true;
     }
 
-    if (message.type === 'EXECUTE_MEDIA_COMMAND') {
-      const targetTabId = activeMediaTabId;
+    // 3. GET_ACTIVE_MEDIA query
+    if (message.type === 'GET_ACTIVE_MEDIA') {
+      sendResponse(getActiveMediaState());
+      return true;
+    }
+
+    // 4. MEDIA_COMMAND
+    if (message.type === 'MEDIA_COMMAND') {
+      const targetTabId = message.tabId || activeMediaTabId;
       if (targetTabId) {
         chrome.tabs.sendMessage(targetTabId, message).then(sendResponse).catch(() => {
           sendResponse({ success: false });
@@ -205,8 +236,9 @@ export default defineBackground(() => {
       return true;
     }
 
-    if (message.type === 'FOCUS_MEDIA_TAB') {
-      const targetTabId = message.payload?.tabId || activeMediaTabId;
+    // 5. FOCUS_TAB
+    if (message.type === 'FOCUS_TAB' || message.type === 'FOCUS_MEDIA_TAB') {
+      const targetTabId = message.tabId || message.payload?.tabId || activeMediaTabId;
       if (targetTabId) {
         chrome.tabs.get(targetTabId, (tab) => {
           if (tab) {
@@ -217,6 +249,33 @@ export default defineBackground(() => {
           }
         });
       }
+      sendResponse({ success: true });
+      return true;
+    }
+
+    // 6. Legacy compatibility for TAB_MEDIA_UPDATE
+    if (message.type === 'TAB_MEDIA_UPDATE' && sender.tab?.id) {
+      const tabId = sender.tab.id;
+      const mediaState: MediaState = {
+        tabId,
+        site: 'generic',
+        title: message.payload.track?.title ?? null,
+        artist: message.payload.track?.artist ?? null,
+        artwork: message.payload.track?.artworkUrl ?? null,
+        playing: message.payload.track?.isPlaying ?? false,
+        volume: message.payload.track?.volume ?? 1,
+        currentTime: message.payload.track?.currentTime ?? 0,
+        duration: message.payload.track?.duration ?? 0,
+        updatedAt: Date.now(),
+        lastPlayedAt: message.payload.track?.isPlaying ? Date.now() : 0,
+      };
+
+      tabMediaMap.set(tabId, mediaState);
+      if (mediaState.playing) {
+        activeMediaTabId = tabId;
+      }
+      persistMediaState();
+      broadcastActiveMediaChanged();
       sendResponse({ success: true });
       return true;
     }
@@ -237,7 +296,7 @@ export default defineBackground(() => {
         activeMediaTabId = remaining[0] ?? null;
       }
       persistMediaState();
-      broadcastMediaUpdate();
+      broadcastActiveMediaChanged();
     }
   });
 

@@ -186,8 +186,9 @@ export function mountBar(
     // Send play/pause toggle to background
     if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
       chrome.runtime.sendMessage({
-        type: 'EXECUTE_MEDIA_COMMAND',
-        payload: { type: 'TOGGLE_PLAY' },
+        type: 'MEDIA_COMMAND',
+        tabId: 0,
+        cmd: 'toggle',
       });
     }
   });
