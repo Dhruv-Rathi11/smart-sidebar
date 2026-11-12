@@ -11,3 +11,4 @@ const child = spawn(cmd, ['dev', '--host', '127.0.0.1', '--port', '4321'], {
 child.on('exit', (code) => {
   process.exit(code ?? 0);
 });
+

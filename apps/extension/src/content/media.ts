@@ -8,7 +8,32 @@ interface BridgePayload {
   artwork: string | null;
 }
 
+let currentTabId: number | null = null;
 let bridgeMetadata: BridgePayload | null = null;
+
+export function getCurrentTabId(): number | null {
+  return currentTabId;
+}
+
+export function setCurrentTabId(id: number | null): void {
+  currentTabId = id;
+}
+
+export function fetchTabId(): void {
+  if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    try {
+      chrome.runtime.sendMessage({ type: 'WHO_AM_I' }, (res) => {
+        if (typeof res === 'number') {
+          currentTabId = res;
+        } else if (res && typeof res.tabId === 'number') {
+          currentTabId = res.tabId;
+        }
+      });
+    } catch {
+      // Ignore if context is invalidated
+    }
+  }
+}
 let lastSentComparison: {
   title: string | null;
   artist: string | null;
@@ -262,11 +287,16 @@ export function initMediaDetection(): void {
     });
   }
 
-  // 4. Listen for runtime commands from background worker
+  // 4. Query current tab id from background
+  fetchTabId();
+
+  // 5. Listen for runtime commands from background worker
   if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((message) => {
       if (message?.type === 'MEDIA_COMMAND') {
-        executeCommand(message.cmd, message.value);
+        if (!message.tabId || message.tabId === currentTabId) {
+          executeCommand(message.cmd, message.value);
+        }
       }
     });
   }
