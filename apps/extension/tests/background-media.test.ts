@@ -140,3 +140,4 @@ describe('Background Multi-Tab Media Tracking & Session Persistence', () => {
     expect(media[2]).toBeUndefined();
   });
 });
+

@@ -5,9 +5,10 @@
   "description": "SlimBar static marketing and documentation site built with Astro",
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
+    "dev": "node ./scripts/dev.js",
+    "serve": "node ./scripts/serve-dist.js",
     "build": "node ./scripts/build.js",
-    "preview": "astro preview",
+    "preview": "node ./scripts/serve-dist.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

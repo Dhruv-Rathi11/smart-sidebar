@@ -12,3 +12,4 @@ export function pickActive(m: Record<number, MediaState>): MediaState | null {
   if (playing[0]) return playing[0];
   return all.sort((a, b) => b.lastPlayedAt - a.lastPlayedAt)[0] ?? null;
 }
+

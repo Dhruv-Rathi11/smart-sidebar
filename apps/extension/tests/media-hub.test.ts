@@ -101,3 +101,4 @@ describe('Media Hub - pickActive', () => {
     expect(result?.title).toBe('Recent Song');
   });
 });
+
