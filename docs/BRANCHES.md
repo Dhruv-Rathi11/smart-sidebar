@@ -32,3 +32,4 @@ Just switch back to the original branch (`master`); nothing there was changed.
 
 - **Do not edit `apps/extension` on the `desktop-app` branch** except through the planned shared-code refactor (`packages/ui`).
 - **Keep extension fixes on the original branch (`master`)** and merge them into `desktop-app` later if needed.
+
