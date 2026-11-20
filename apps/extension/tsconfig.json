@@ -7,8 +7,9 @@
     "types": ["chrome", "wxt/client"],
     "paths": {
       "@/*": ["src/*"],
-      "@slimbar/shared": ["../../packages/shared/src/index.ts"]
+      "@slimbar/shared": ["../../packages/shared/src/index.ts"],
+      "wxt/utils/storage": ["node_modules/wxt/dist/storage.d.ts"]
     }
   },
-  "include": ["src/**/*", "wxt.config.ts", "tests/**/*"]
+  "include": ["src/**/*", "wxt.config.ts", "vitest.config.ts", "tests/**/*"]
 }

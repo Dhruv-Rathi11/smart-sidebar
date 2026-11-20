@@ -32,8 +32,17 @@ To allow you to control audio and video playing in background tabs (such as YouT
 - **Google API Services User Data Policy Compliance**: SlimBar's use and transfer of information received from Google APIs adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the **Limited Use** requirements. Your calendar data is never used for advertising, nor is it transferred to our servers or third parties.
 
 ### 2.4 Developer Widgets (LeetCode & GitHub)
-- When configured, public profile handles are used to fetch public contribution streaks or problem counts.
-- No private credentials or session tokens are required or collected.
+- **Optional Host Permission (`api.github.com`)**: When you opt-in to enable the GitHub activity widget, SlimBar prompts for on-demand optional host permission to contact `https://api.github.com/*`. This keeps base extension install permissions minimal.
+- **GitHub Data**: Only public contribution days and public activity events are fetched directly to calculate activity streaks and total contributions. If an optional user-provided personal access token is configured for GraphQL access, it is stored strictly in your browser's local storage (`chrome.storage.local`) and never transmitted anywhere other than directly to `api.github.com`.
+- **LeetCode Tracker**: Operates as a 100% offline manual counter with no network calls required. If optional experimental auto-sync is enabled, public statistics are queried client-side and fail silently back to manual mode if unavailable.
+
+### 2.5 Opt-In Anonymous Telemetry (What We Collect)
+- **Strictly Opt-In (OFF by Default)**: SlimBar does not send any telemetry unless you explicitly toggle it on in Settings or during onboarding.
+- **Aggregate Counts Only**: When enabled, SlimBar sends a daily batched payload containing only coarse counters: `bar_expands` count, widget usage count, and extension version.
+- **Zero Identifiers**: No user IDs, installation IDs, machine IDs, or cookies are collected or stored.
+- **Zero Browsing History / Zero Page URLs**: Visited websites, tab titles, and page content are NEVER inspected, logged, or transmitted.
+- **IP Stripped at Edge**: Request IP addresses are dropped immediately by Cloudflare edge routers and are never stored in our database.
+- **No Third-Party Analytics SDKs**: We do not load Google Analytics, Mixpanel, Amplitude, or any third-party tracking scripts.
 
 ---
 

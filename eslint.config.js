@@ -22,6 +22,18 @@ export default tseslint.config(
       '@typescript-eslint/ban-ts-comment': 'off',
       'no-empty': ['error', { allowEmptyCatch: true }],
     },
+  },
+  {
+    files: ['scripts/**/*.js', '*.config.js'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+        Buffer: 'readonly',
+        __dirname: 'readonly',
+        __filename: 'readonly',
+      },
+    },
   }
 );
 

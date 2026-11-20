@@ -2,24 +2,28 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "slimbar-api",
   "main": "src/index.ts",
-  "compatibility_date": "2024-12-30",
+  "compatibility_date": "2025-02-15",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "slimbar-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_name": "slimbar",
+      "database_id": "<fill>",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     {
-      "binding": "RATE_LIMIT_KV",
-      "id": "00000000000000000000000000000000"
+      "binding": "RL",
+      "id": "<fill>"
     }
   ],
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:4321,http://127.0.0.1:4321,https://slimbar.dev",
+    "PUBLIC_WEB_URL": "http://localhost:4321",
+    "EXTENSION_ID": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
   "observability": {
     "enabled": true
   }
 }
-

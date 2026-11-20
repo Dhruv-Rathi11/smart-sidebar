@@ -1,8 +1,14 @@
 import { defineBackground } from 'wxt/sandbox';
 import { MediaState, PomodoroMode } from '@slimbar/shared';
-import { ALARM_NAMES, setupPeriodicAlarms } from '../lib/alarms';
-import { getPomodoro, setPomodoro } from '../lib/storage';
+import { ALARM_NAMES, clearPomodoroAlarm, schedulePomodoroAlarm, setupPeriodicAlarms } from '../lib/alarms';
+import { getPomodoro, setPomodoro, getSettings } from '../lib/storage';
 import { pickActive } from '../lib/media-hub';
+import { completeSession, pauseTimer, startTimer } from '../lib/pomodoro';
+import { disconnectCalendar, fetchTodayEvents, getToken } from '../lib/calendar';
+import { refreshLicense } from '../lib/license';
+import { syncLayout } from '../lib/sync';
+import { flushMetrics } from '../lib/metrics';
+import { recordPomodoroCompleted } from '../lib/review';
 
 export const KEY = 'mediaByTab';
 
@@ -28,6 +34,87 @@ export const save = async (m: Record<number, MediaState>): Promise<void> => {
     // Session storage may be unavailable in restricted environments
   }
 };
+
+/**
+ * Offscreen Document Helper for audio chime.
+ * Checks for existing offscreen document, creates one if missing, and sends PLAY_SOUND.
+ */
+export async function playSound(): Promise<void> {
+  const browserApi = typeof browser !== 'undefined' ? (browser as any) : chrome;
+  try {
+    const has =
+      (
+        await browserApi.runtime.getContexts({
+          contextTypes: ['OFFSCREEN_DOCUMENT'],
+        })
+      ).length > 0;
+
+    if (!has) {
+      await browserApi.offscreen.createDocument({
+        url: 'offscreen.html',
+        reasons: ['AUDIO_PLAYBACK'],
+        justification: 'Play Pomodoro end sound',
+      });
+    }
+
+    browserApi.runtime.sendMessage({ type: 'PLAY_SOUND' }).catch(() => {});
+  } catch (err) {
+    console.warn('[SlimBar] Failed to play sound via offscreen:', err);
+  }
+}
+
+/**
+ * Background startup check: if Pomodoro was running while worker died / browser closed,
+ * check if it completed while closed and handle appropriately.
+ */
+export async function checkStartupPomodoro(): Promise<void> {
+  try {
+    const pomodoro = await getPomodoro();
+    if (pomodoro && pomodoro.startedAt !== null) {
+      const now = Date.now();
+      const endTime = pomodoro.startedAt + pomodoro.durationMs;
+      if (now >= endTime) {
+        // Completed while closed!
+        const settings = await getSettings();
+        const updated = completeSession(pomodoro, settings, endTime);
+        await setPomodoro(updated);
+        await playSound();
+        chrome.notifications.create({
+          type: 'basic',
+          iconUrl: 'icons/icon-128.png',
+          title: 'SlimBar Pomodoro',
+          message:
+            pomodoro.mode === 'work'
+              ? 'Focus session completed while closed!'
+              : 'Break completed while closed!',
+          priority: 2,
+        });
+        if (settings.autoCycle) {
+          await schedulePomodoroAlarm(updated.durationMs);
+        }
+      } else {
+        // Still running! Ensure alarm exists for the remaining time
+        await schedulePomodoroAlarm(endTime - now);
+      }
+    }
+  } catch (err) {
+    console.warn('[SlimBar] Startup pomodoro check error:', err);
+  }
+}
+
+/**
+ * Background calendar refresh: fetches today's Google Calendar events if authenticated.
+ */
+export async function refreshCalendarEvents(): Promise<void> {
+  try {
+    const token = await getToken(false);
+    if (token) {
+      await fetchTodayEvents(token);
+    }
+  } catch (err) {
+    console.warn('[SlimBar] Background calendar refresh error:', err);
+  }
+}
 
 export default defineBackground(() => {
   let lastBroadcastDigest: string | null = null;
@@ -62,40 +149,37 @@ export default defineBackground(() => {
     }
   }
 
-  // Offscreen Document Helper for audio chime
-  async function playChimeViaOffscreen(sound: string) {
-    try {
-      const existing = await chrome.runtime.getContexts({
-        contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
-      });
-
-      if (existing.length === 0) {
-        await chrome.offscreen.createDocument({
-          url: 'offscreen.html',
-          reasons: [chrome.offscreen.Reason.AUDIO_PLAYBACK],
-          justification: 'Playback of Pomodoro completion chimes and alerts',
-        });
-      }
-
-      chrome.runtime
-        .sendMessage({
-          type: 'PLAY_CHIME',
-          payload: { sound },
-        })
-        .catch(() => {});
-    } catch (err) {
-      console.warn('[SlimBar] Failed to play chime offscreen:', err);
-    }
-  }
-
   // Service Worker Initialization
   chrome.runtime.onInstalled.addListener(async (details) => {
     if (details.reason === 'install') {
       setupPeriodicAlarms();
+      // Launch 3-screen interactive onboarding on first install (skip in automated test runners)
+      if (typeof navigator === 'undefined' || !navigator.webdriver) {
+        chrome.tabs
+          .create({
+            url: chrome.runtime.getURL('onboarding.html'),
+          })
+          .catch(() => {});
+      }
     }
   });
 
-  // Alarms: media-gc and pomodoro
+  // Action Click: clicking toolbar pin icon toggles SlimBar on active tab
+  if (chrome.action?.onClicked) {
+    chrome.action.onClicked.addListener(async (tab) => {
+      if (tab?.id) {
+        chrome.tabs.sendMessage(tab.id, { type: 'TOGGLE_BAR' }).catch(() => {});
+      }
+    });
+  }
+
+  // Check if pomodoro was running before worker was suspended or browser restarted
+  checkStartupPomodoro();
+
+  // Background startup: refresh calendar events
+  refreshCalendarEvents();
+
+  // Alarms: media-gc, pomodoro, calendar-refresh
   chrome.alarms.onAlarm.addListener(async (alarm) => {
     // 1. Alarm 'media-gc' every 1 min removes entries not updated for 60s and not playing
     if (alarm.name === ALARM_NAMES.MEDIA_GC || alarm.name === 'media-gc') {
@@ -117,32 +201,66 @@ export default defineBackground(() => {
       }
     }
 
-    // 2. Pomodoro Alarm
-    if (alarm.name === ALARM_NAMES.POMODORO) {
+    // 2. Pomodoro Alarm ('pomodoro-end', ALARM_NAMES.POMODORO, legacy)
+    if (
+      alarm.name === ALARM_NAMES.POMODORO ||
+      alarm.name === 'pomodoro-end' ||
+      alarm.name === ALARM_NAMES.POMODORO_LEGACY
+    ) {
       const pomodoro = await getPomodoro();
-      const nextMode: PomodoroMode = pomodoro.mode === 'work' ? 'shortBreak' : 'work';
-      const updated = {
-        ...pomodoro,
-        mode: nextMode,
-        startedAt: null,
-        pausedRemainingMs: null,
-        completedToday:
-          pomodoro.mode === 'work' ? pomodoro.completedToday + 1 : pomodoro.completedToday,
-      };
+      const settings = await getSettings();
+      const prevMode = pomodoro.mode;
+      const updated = completeSession(pomodoro, settings);
       await setPomodoro(updated);
 
-      await playChimeViaOffscreen('pomodoro-complete');
+      await playSound();
 
       chrome.notifications.create({
         type: 'basic',
         iconUrl: 'icons/icon-128.png',
         title: 'SlimBar Focus',
         message:
-          pomodoro.mode === 'work'
-            ? 'Great focus session! Time for a short break.'
+          prevMode === 'work'
+            ? 'Great focus session! Time for a break.'
             : 'Break finished! Ready to focus?',
         priority: 2,
       });
+
+      if (prevMode === 'work') {
+        recordPomodoroCompleted().catch(() => {});
+      }
+
+      if (settings.autoCycle) {
+        await schedulePomodoroAlarm(updated.durationMs);
+      }
+    }
+
+    // 3. Calendar Poll Alarm ('calendar-refresh' every 15 min)
+    if (
+      alarm.name === ALARM_NAMES.CALENDAR_POLL ||
+      alarm.name === 'calendar-refresh' ||
+      alarm.name === ALARM_NAMES.CALENDAR_POLL_LEGACY
+    ) {
+      await refreshCalendarEvents();
+    }
+
+    // 4. License Refresh Alarm ('license-refresh' every 24h)
+    if (
+      alarm.name === 'license-refresh' ||
+      alarm.name === ALARM_NAMES.LICENSE_REFRESH ||
+      alarm.name === ALARM_NAMES.LICENSE_CHECK
+    ) {
+      await refreshLicense();
+    }
+
+    // 5. Cloud Sync Alarm ('sync-layout' every 30 min)
+    if (alarm.name === 'sync-layout' || alarm.name === ALARM_NAMES.SYNC_LAYOUT) {
+      await syncLayout().catch(() => {});
+    }
+
+    // 6. Daily Anonymous Metrics Flush Alarm ('metrics-flush' every 24h)
+    if (alarm.name === 'metrics-flush' || alarm.name === ALARM_NAMES.METRICS_FLUSH) {
+      await flushMetrics().catch(() => {});
     }
   });
 
@@ -157,20 +275,16 @@ export default defineBackground(() => {
         }
       } else if (command === 'pomodoro-toggle') {
         const pomodoro = await getPomodoro();
-        if (pomodoro.startedAt) {
-          const elapsed = Date.now() - pomodoro.startedAt;
-          const left = Math.max(0, pomodoro.durationMs - elapsed);
-          await setPomodoro({ ...pomodoro, startedAt: null, pausedRemainingMs: left });
-          await chrome.alarms.clear(ALARM_NAMES.POMODORO);
+        if (pomodoro.startedAt !== null) {
+          // Pause
+          const paused = pauseTimer(pomodoro);
+          await setPomodoro(paused);
+          await clearPomodoroAlarm();
         } else {
-          const duration = pomodoro.pausedRemainingMs ?? pomodoro.durationMs;
-          await setPomodoro({
-            ...pomodoro,
-            startedAt: Date.now(),
-            durationMs: duration,
-            pausedRemainingMs: null,
-          });
-          chrome.alarms.create(ALARM_NAMES.POMODORO, { when: Date.now() + duration });
+          // Start / Resume
+          const { nextState, durationMs } = startTimer(pomodoro);
+          await setPomodoro(nextState);
+          await schedulePomodoroAlarm(durationMs);
         }
       }
     });
@@ -293,8 +407,57 @@ export default defineBackground(() => {
 
     // 8. PLAY_SOUND / PLAY_CHIME
     if (message.type === 'PLAY_SOUND' || message.type === 'PLAY_CHIME') {
-      playChimeViaOffscreen(message.payload?.sound || 'tick');
+      playSound().catch(() => {});
       sendResponse({ success: true });
+      return true;
+    }
+
+    // 9. CONNECT_CALENDAR
+    if (message.type === 'CONNECT_CALENDAR') {
+      (async () => {
+        try {
+          const token = await getToken(true);
+          if (token) {
+            await fetchTodayEvents(token);
+            sendResponse({ success: true });
+          } else {
+            sendResponse({ success: false, error: 'Authorization was cancelled or failed' });
+          }
+        } catch (err: any) {
+          sendResponse({ success: false, error: err?.message || 'Connection error' });
+        }
+      })();
+      return true;
+    }
+
+    // 10. REFRESH_CALENDAR
+    if (message.type === 'REFRESH_CALENDAR') {
+      (async () => {
+        try {
+          await refreshCalendarEvents();
+          sendResponse({ success: true });
+        } catch (err: any) {
+          sendResponse({ success: false, error: err?.message });
+        }
+      })();
+      return true;
+    }
+
+    // 11. DISCONNECT_CALENDAR
+    if (message.type === 'DISCONNECT_CALENDAR') {
+      (async () => {
+        await disconnectCalendar();
+        sendResponse({ success: true });
+      })();
+      return true;
+    }
+
+    // 12. SYNC_NOW (Manual or triggered sync)
+    if (message.type === 'SYNC_NOW') {
+      (async () => {
+        const res = await syncLayout({ forceUpload: message.forceUpload });
+        sendResponse(res);
+      })();
       return true;
     }
   });
@@ -311,4 +474,36 @@ export default defineBackground(() => {
 
   // Schedule background periodic alarms
   setupPeriodicAlarms();
+
+  // Initial sync trigger on background startup
+  syncLayout().catch((err) => {
+    console.warn('[SlimBar] Startup sync failed:', err);
+  });
+
+  // Debounced sync trigger on storage change (5s debounce)
+  let syncDebounceTimer: any = null;
+  const triggerDebouncedSync = () => {
+    if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = setTimeout(() => {
+      syncLayout().catch((err) => {
+        console.warn('[SlimBar] Debounced storage sync failed:', err);
+      });
+    }, 5000);
+  };
+
+  if (chrome.storage?.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === 'sync') {
+        triggerDebouncedSync();
+      } else if (areaName === 'local') {
+        if (
+          changes['local:counters'] ||
+          changes['sync:settings'] ||
+          changes['sync:layout']
+        ) {
+          triggerDebouncedSync();
+        }
+      }
+    });
+  }
 });

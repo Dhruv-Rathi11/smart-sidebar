@@ -9,11 +9,14 @@
     "serve": "node ./scripts/serve-dist.js",
     "build": "node ./scripts/build.js",
     "preview": "node ./scripts/serve-dist.js",
+    "deploy": "wrangler pages deploy dist",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@slimbar/shared": "workspace:*"
+  },
+  "devDependencies": {
     "@astrojs/check": "^0.9.4",
-    "@slimbar/shared": "workspace:*",
     "astro": "^5.1.1",
     "typescript": "^5.7.3"
   }

@@ -34,8 +34,8 @@ CREATE TABLE IF NOT EXISTS sync_blobs (
 
 CREATE TABLE IF NOT EXISTS waitlist (
   email TEXT PRIMARY KEY,
-  source TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  source TEXT,
+  created_at INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS webhook_events (

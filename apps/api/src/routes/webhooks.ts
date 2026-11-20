@@ -1,24 +1,9 @@
 import { Hono } from 'hono';
-import { LemonSqueezyWebhookSchema } from '@slimbar/shared';
-import { hashLicenseKey, verifyLemonSqueezySignature } from '../lib/crypto';
-import { sendEmail } from '../lib/resend';
+import { LemonSqueezyWebhookSchema, resolvePlanFromVariant } from '@slimbar/shared';
+import { generateLicenseKey, sha256Hex, verifyLemonSqueezySignature } from '../lib/crypto';
+import { sendLicenseEmail } from '../lib/email';
 
 export const webhooksRoute = new Hono<{ Bindings: any }>();
-
-function generateLicenseKey(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const segment = () => {
-    let s = '';
-    const bytes = new Uint8Array(4);
-    crypto.getRandomValues(bytes);
-    for (let i = 0; i < 4; i++) {
-      const b = bytes[i] ?? 0;
-      s += chars[b % chars.length] ?? '';
-    }
-    return s;
-  };
-  return `SLIM-${segment()}-${segment()}-${segment()}`;
-}
 
 webhooksRoute.post('/lemonsqueezy', async (c) => {
   const signature = c.req.header('x-signature');
@@ -28,15 +13,15 @@ webhooksRoute.post('/lemonsqueezy', async (c) => {
     return c.json({ error: 'Missing webhook signature or server secret' }, 401);
   }
 
+  // 1. Read raw body and verify HMAC-SHA256 in constant time
   const rawBody = await c.req.text();
-
-  // 1. Verify HMAC signature in constant time
   const isValid = await verifyLemonSqueezySignature(rawBody, signature, secret);
   if (!isValid) {
     return c.json({ error: 'Invalid webhook signature' }, 401);
   }
 
-  let jsonPayload: any;
+  // Parse JSON after signature validation
+  let jsonPayload: unknown;
   try {
     jsonPayload = JSON.parse(rawBody);
   } catch {
@@ -45,14 +30,21 @@ webhooksRoute.post('/lemonsqueezy', async (c) => {
 
   const parsed = LemonSqueezyWebhookSchema.safeParse(jsonPayload);
   if (!parsed.success) {
-    return c.json({ error: 'Invalid Lemon Squeezy webhook schema' }, 400);
+    return c.json({ error: 'Invalid Lemon Squeezy webhook schema', details: parsed.error.issues }, 400);
   }
 
-  const eventId = String(parsed.data.data.id || jsonPayload.meta?.event_id || crypto.randomUUID());
+  const eventName = parsed.data.meta.event_name;
+  const data = parsed.data.data;
+  const attr = data.attributes;
   const db = c.env.DB as D1Database;
   const now = Date.now();
 
-  // 2. Idempotency Check via webhook_events table
+  // 2. Idempotency Check using event ID (header, meta, or composite) in webhook_events
+  const eventId =
+    c.req.header('x-event-id') ||
+    parsed.data.meta.event_id ||
+    `${eventName}:${data.id}`;
+
   try {
     await db
       .prepare('INSERT INTO webhook_events (id, received_at) VALUES (?, ?)')
@@ -60,77 +52,193 @@ webhooksRoute.post('/lemonsqueezy', async (c) => {
       .run();
   } catch (err: any) {
     if (err?.message?.includes('UNIQUE') || err?.message?.includes('PRIMARY')) {
-      // Event was already processed
-      return c.json({ message: 'Event already processed' }, 200);
+      // Event already processed, return 200 without reprocessing
+      return c.json({ ok: true, message: 'Event already processed' }, 200);
     }
+    console.error('[Webhook Event Idempotency Error]', err);
+    return c.json({ error: 'Database idempotency check failed' }, 500);
   }
 
-  const eventName = parsed.data.meta.event_name;
-  const attr = parsed.data.data.attributes;
-  const email = attr.user_email?.toLowerCase();
-
-  if (!email) {
-    return c.json({ message: 'No customer email found in webhook' }, 200);
-  }
+  const email = attr.user_email?.toLowerCase().trim();
+  const orderId = attr.order_id
+    ? String(attr.order_id)
+    : data.type === 'orders'
+    ? String(data.id)
+    : null;
+  const subId = attr.subscription_id
+    ? String(attr.subscription_id)
+    : data.type === 'subscriptions'
+    ? String(data.id)
+    : null;
 
   // 3. Process Events
   if (eventName === 'order_created') {
-    const rawKey = generateLicenseKey();
-    const keyHash = await hashLicenseKey(rawKey);
+    if (!email) {
+      return c.json({ ok: true, message: 'Order created without user email' }, 200);
+    }
+
+    const variantId = attr.first_order_item?.variant_id ?? attr.variant_id;
+    const prodName = attr.first_order_item?.product_name ?? attr.product_name;
+    const plan = resolvePlanFromVariant(variantId, prodName);
+
+    // Calculate expiration: lifetime = null; otherwise renews_at, ends_at, or standard duration
+    let expiresAt: number | null = null;
+    if (plan !== 'lifetime') {
+      const renewsOrEnds = attr.renews_at || attr.ends_at;
+      expiresAt = renewsOrEnds
+        ? new Date(renewsOrEnds).getTime()
+        : now + (plan === 'monthly' ? 31 : 366) * 86400000;
+    }
+
+    // Generate license key: store ONLY key_hash, never the plain key
+    const plainKey = generateLicenseKey();
+    const keyHash = await sha256Hex(plainKey);
     const licenseId = crypto.randomUUID();
-
-    // Determine plan type from product name or variant
-    let plan: 'monthly' | 'yearly' | 'lifetime' = 'yearly';
-    const prodName = (attr.first_order_item?.product_name || '').toLowerCase();
-    if (prodName.includes('month')) plan = 'monthly';
-    else if (prodName.includes('life')) plan = 'lifetime';
-
-    const orderId = attr.order_id ? String(attr.order_id) : null;
-    const subId = attr.subscription_id ? String(attr.subscription_id) : null;
-    const expiresAt = plan === 'lifetime' ? null : now + (plan === 'monthly' ? 31 : 366) * 86400000;
 
     await db
       .prepare(
         `INSERT INTO licenses (id, key_hash, email, plan, status, ls_order_id, ls_subscription_id, expires_at, max_devices, created_at)
-         VALUES (?, ?, ?, ?, 'active', ?, ?, ?, 3, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 3, ?)`
       )
-      .bind(licenseId, keyHash, email, plan, orderId, subId, expiresAt, now)
+      .bind(licenseId, keyHash, email, plan, 'active', orderId, subId, expiresAt, now)
       .run();
 
-    // Email license key to customer
-    const resendApiKey = c.env.RESEND_API_KEY;
-    if (resendApiKey) {
-      await sendEmail({
-        apiKey: resendApiKey,
+    // Send email once with the plaintext key in background via waitUntil
+    if (c.env.RESEND_API_KEY) {
+      const emailPromise = sendLicenseEmail({
+        apiKey: c.env.RESEND_API_KEY,
         to: email,
-        subject: 'Your SlimBar Pro License Key ⚡',
-        html: `
-          <div style="font-family: sans-serif; line-height: 1.6; color: #0f172a;">
-            <h2>Thank you for supporting SlimBar Pro! ⚡</h2>
-            <p>Your license key is ready to activate on up to 3 browsers:</p>
-            <div style="background: #f1f5f9; padding: 16px; border-radius: 8px; font-family: monospace; font-size: 18px; font-weight: bold; letter-spacing: 1px; color: #2563eb;">
-              ${rawKey}
-            </div>
-            <p style="margin-top: 16px;">
-              <strong>How to activate:</strong><br/>
-              1. Open SlimBar in your browser.<br/>
-              2. Click the Settings icon ⚙️.<br/>
-              3. Go to the <strong>License</strong> tab, paste your key, and click <strong>Activate Key</strong>.
-            </p>
-          </div>
-        `,
+        licenseKey: plainKey,
       });
+
+      try {
+        c.executionCtx.waitUntil(emailPromise);
+      } catch {
+        await emailPromise.catch((e) => console.error('[Resend Background Error]', e));
+      }
     }
-  } else if (eventName === 'subscription_cancelled' || eventName === 'subscription_expired') {
-    const subId = attr.subscription_id ? String(attr.subscription_id) : null;
-    if (subId) {
+  } else if (eventName === 'subscription_created' || eventName === 'subscription_updated') {
+    const variantId = attr.variant_id ?? attr.first_order_item?.variant_id;
+    const prodName = attr.product_name ?? attr.first_order_item?.product_name;
+    const plan = resolvePlanFromVariant(variantId, prodName);
+
+    // Map Lemon Squeezy subscription status
+    const lsStatus = (attr.status || '').toLowerCase();
+    let status: 'active' | 'cancelled' | 'expired' = 'active';
+    if (lsStatus === 'cancelled') {
+      status = 'cancelled';
+    } else if (lsStatus === 'expired' || lsStatus === 'past_due' || lsStatus === 'unpaid') {
+      status = 'expired';
+    } else {
+      status = 'active';
+    }
+
+    const renewsOrEnds = attr.renews_at || attr.ends_at;
+    const expiresAt = renewsOrEnds
+      ? new Date(renewsOrEnds).getTime()
+      : now + (plan === 'monthly' ? 31 : 366) * 86400000;
+
+    // Check if license exists for this subscription or order
+    const existing = await db
+      .prepare(
+        `SELECT id FROM licenses
+         WHERE (ls_subscription_id IS NOT NULL AND ls_subscription_id = ?)
+            OR (ls_order_id IS NOT NULL AND ls_order_id = ?)`
+      )
+      .bind(subId, orderId)
+      .first<any>();
+
+    if (existing) {
       await db
-        .prepare('UPDATE licenses SET status = ? WHERE ls_subscription_id = ?')
-        .bind(eventName === 'subscription_cancelled' ? 'cancelled' : 'expired', subId)
+        .prepare(
+          `UPDATE licenses
+           SET plan = ?, status = ?, expires_at = ?,
+               ls_subscription_id = COALESCE(?, ls_subscription_id),
+               ls_order_id = COALESCE(?, ls_order_id)
+           WHERE id = ?`
+        )
+        .bind(plan, status, expiresAt, subId, orderId, existing.id)
+        .run();
+    } else if (email) {
+      // First-time subscription event without prior order_created
+      const plainKey = generateLicenseKey();
+      const keyHash = await sha256Hex(plainKey);
+      const licenseId = crypto.randomUUID();
+
+      await db
+        .prepare(
+          `INSERT INTO licenses (id, key_hash, email, plan, status, ls_order_id, ls_subscription_id, expires_at, max_devices, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 3, ?)`
+        )
+        .bind(licenseId, keyHash, email, plan, status, orderId, subId, expiresAt, now)
+        .run();
+
+      if (c.env.RESEND_API_KEY) {
+        const emailPromise = sendLicenseEmail({
+          apiKey: c.env.RESEND_API_KEY,
+          to: email,
+          licenseKey: plainKey,
+        });
+
+        try {
+          c.executionCtx.waitUntil(emailPromise);
+        } catch {
+          await emailPromise.catch((e) => console.error('[Resend Background Error]', e));
+        }
+      }
+    }
+  } else if (eventName === 'subscription_cancelled') {
+    // Subscription cancelled: status 'cancelled', but still valid until ends_at
+    const endsAt = attr.ends_at
+      ? new Date(attr.ends_at).getTime()
+      : attr.renews_at
+      ? new Date(attr.renews_at).getTime()
+      : null;
+
+    if (endsAt) {
+      await db
+        .prepare(
+          `UPDATE licenses
+           SET status = 'cancelled', expires_at = ?
+           WHERE (ls_subscription_id IS NOT NULL AND ls_subscription_id = ?)
+              OR (ls_order_id IS NOT NULL AND ls_order_id = ?)`
+        )
+        .bind(endsAt, subId, orderId)
+        .run();
+    } else {
+      await db
+        .prepare(
+          `UPDATE licenses
+           SET status = 'cancelled'
+           WHERE (ls_subscription_id IS NOT NULL AND ls_subscription_id = ?)
+              OR (ls_order_id IS NOT NULL AND ls_order_id = ?)`
+        )
+        .bind(subId, orderId)
         .run();
     }
+  } else if (eventName === 'subscription_expired') {
+    // Subscription expired
+    await db
+      .prepare(
+        `UPDATE licenses
+         SET status = 'expired'
+         WHERE (ls_subscription_id IS NOT NULL AND ls_subscription_id = ?)
+            OR (ls_order_id IS NOT NULL AND ls_order_id = ?)`
+      )
+      .bind(subId, orderId)
+      .run();
+  } else if (eventName === 'order_refunded') {
+    // Order refunded: status 'refunded' (revokes license)
+    await db
+      .prepare(
+        `UPDATE licenses
+         SET status = 'refunded'
+         WHERE (ls_order_id IS NOT NULL AND ls_order_id = ?)
+            OR (ls_subscription_id IS NOT NULL AND ls_subscription_id = ?)`
+      )
+      .bind(orderId, subId)
+      .run();
   }
 
-  return c.json({ success: true, event: eventName });
+  return c.json({ ok: true, event: eventName }, 200);
 });
-

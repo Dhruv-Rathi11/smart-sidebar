@@ -2,9 +2,40 @@
 interface Props {
   title: string;
   description?: string;
+  canonicalPath?: string;
 }
 
-const { title, description = 'SlimBar: A free-core, privacy-first smart sidebar Chrome extension for developers and students.' } = Astro.props;
+const {
+  title,
+  description = 'SlimBar: A free-core, privacy-first smart sidebar Chrome extension for developers and students. Control music across tabs, track events, and stay focused without context switching.',
+  canonicalPath = '',
+} = Astro.props;
+
+const siteUrl = 'https://slimbar.dev';
+const canonicalURL = new URL(canonicalPath || Astro.url.pathname, siteUrl).href;
+
+const softwareSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'SlimBar',
+  operatingSystem: 'Chrome, Chromium, Edge, Brave',
+  applicationCategory: 'ProductivityApplication',
+  description: description,
+  url: siteUrl,
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+  },
+  featureList: [
+    'Universal music controls across tabs',
+    'Isolated Shadow DOM overlay',
+    'Read-only Google Calendar widget',
+    'Pomodoro focus timer with offscreen chime',
+    'Developer LeetCode and GitHub streak widgets',
+    'Zero-knowledge AES-GCM-256 encrypted layout sync',
+  ],
+};
 ---
 
 <!DOCTYPE html>
@@ -14,22 +45,62 @@ const { title, description = 'SlimBar: A free-core, privacy-first smart sidebar 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title} | SlimBar</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalURL} />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:title" content={`${title} | SlimBar`} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={`${siteUrl}/og-image.png`} />
+    <meta property="og:site_name" content="SlimBar" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content={canonicalURL} />
+    <meta name="twitter:title" content={`${title} | SlimBar`} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={`${siteUrl}/og-image.png`} />
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="sitemap" href="/sitemap.xml" />
+
+    <!-- JSON-LD Structured Data -->
+    <script type="application/ld+json" set:html={JSON.stringify(softwareSchema)} />
+
     <style is:global>
       :root {
         --bg-page: #0b0f19;
         --bg-card: #131b2e;
+        --bg-card-subtle: #0f172a;
         --border-color: #1e293b;
         --text-primary: #f8fafc;
         --text-secondary: #94a3b8;
         --accent: #3b82f6;
+        --accent-hover: #2563eb;
         --accent-glow: rgba(59, 130, 246, 0.25);
       }
+
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg-page: #f8fafc;
+          --bg-card: #ffffff;
+          --bg-card-subtle: #f1f5f9;
+          --border-color: #e2e8f0;
+          --text-primary: #0f172a;
+          --text-secondary: #64748b;
+          --accent: #2563eb;
+          --accent-hover: #1d4ed8;
+          --accent-glow: rgba(37, 99, 235, 0.2);
+        }
+      }
+
       * {
         box-sizing: border-box;
         margin: 0;
         padding: 0;
       }
+
       body {
         background-color: var(--bg-page);
         color: var(--text-primary);
@@ -38,39 +109,53 @@ const { title, description = 'SlimBar: A free-core, privacy-first smart sidebar 
         min-height: 100vh;
         display: flex;
         flex-direction: column;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
       }
+
       a {
         color: inherit;
         text-decoration: none;
       }
+
       .container {
-        max-width: 1060px;
+        max-width: 1080px;
         margin: 0 auto;
         padding: 0 24px;
         width: 100%;
       }
+
       header {
         border-bottom: 1px solid var(--border-color);
-        padding: 18px 0;
-        background: rgba(11, 15, 25, 0.8);
+        padding: 16px 0;
+        background: rgba(11, 15, 25, 0.85);
         backdrop-filter: blur(12px);
         position: sticky;
         top: 0;
         z-index: 50;
       }
+
+      @media (prefers-color-scheme: light) {
+        header {
+          background: rgba(248, 250, 252, 0.85);
+        }
+      }
+
       .nav-container {
         display: flex;
         justify-content: space-between;
         align-items: center;
       }
+
       .logo {
         font-weight: 700;
         font-size: 1.25rem;
         display: flex;
         align-items: center;
         gap: 8px;
-        color: #fff;
+        color: var(--text-primary);
       }
+
       nav {
         display: flex;
         gap: 20px;
@@ -78,82 +163,113 @@ const { title, description = 'SlimBar: A free-core, privacy-first smart sidebar 
         font-size: 0.9rem;
         color: var(--text-secondary);
       }
+
       nav a:hover {
-        color: #fff;
+        color: var(--accent);
       }
+
       .btn {
         display: inline-flex;
         align-items: center;
+        justify-content: center;
         gap: 6px;
-        padding: 8px 16px;
+        padding: 9px 18px;
         border-radius: 8px;
         font-weight: 600;
         font-size: 0.9rem;
         cursor: pointer;
-        transition: all 0.2s;
+        transition: all 0.2s ease;
         border: none;
       }
+
       .btn-primary {
         background: var(--accent);
-        color: #fff;
+        color: #fff !important;
         box-shadow: 0 0 16px var(--accent-glow);
       }
+
       .btn-primary:hover {
-        background: #2563eb;
+        background: var(--accent-hover);
+        transform: translateY(-1px);
       }
+
       .btn-secondary {
-        background: #1e293b;
-        color: #f8fafc;
+        background: var(--bg-card-subtle);
+        color: var(--text-primary);
+        border: 1px solid var(--border-color);
       }
+
       .btn-secondary:hover {
-        background: #334155;
+        border-color: var(--accent);
+        color: var(--accent);
       }
+
       footer {
         margin-top: auto;
         border-top: 1px solid var(--border-color);
-        padding: 36px 0;
+        padding: 40px 0;
         font-size: 0.85rem;
         color: var(--text-secondary);
+        background: var(--bg-card);
       }
+
       .footer-grid {
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-wrap: wrap;
-        gap: 16px;
+        gap: 20px;
       }
+
       .footer-links {
         display: flex;
-        gap: 18px;
+        gap: 20px;
+        flex-wrap: wrap;
+      }
+
+      .footer-links a:hover {
+        color: var(--accent);
+      }
+
+      .legal-notice {
+        background: rgba(234, 179, 8, 0.1);
+        border: 1px solid rgba(234, 179, 8, 0.25);
+        color: #eab308;
+        padding: 12px 16px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        line-height: 1.5;
+        margin-bottom: 24px;
       }
     </style>
   </head>
   <body>
     <header>
       <div class="container nav-container">
-        <a href="/" class="logo">
+        <a href="/" class="logo" aria-label="SlimBar Home">
           <span>⚡</span> SlimBar
         </a>
-        <nav>
+        <nav aria-label="Main Navigation">
           <a href="/pricing">Pricing</a>
-          <a href="/waitlist">Early Access</a>
           <a href="/privacy">Privacy</a>
-          <a href="/waitlist" class="btn btn-primary">Join Waitlist</a>
+          <a href="/waitlist" class="btn btn-primary">Join Waitlist ⚡</a>
         </nav>
       </div>
     </header>
 
-    <main>
+    <main id="main-content">
       <slot />
     </main>
 
     <footer>
       <div class="container footer-grid">
         <div>
-          © {new Date().getFullYear()} SlimBar. Built with privacy-first principles.
+          © {new Date().getFullYear()} SlimBar. Pure privacy-first browser productivity.
         </div>
         <div class="footer-links">
+          <a href="/">Home</a>
           <a href="/pricing">Pricing</a>
+          <a href="/waitlist">Waitlist</a>
           <a href="/privacy">Privacy Policy</a>
           <a href="/terms">Terms</a>
           <a href="/refund">Refund Policy</a>
@@ -162,4 +278,3 @@ const { title, description = 'SlimBar: A free-core, privacy-first smart sidebar 
     </footer>
   </body>
 </html>
-

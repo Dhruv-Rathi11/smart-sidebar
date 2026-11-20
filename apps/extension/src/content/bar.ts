@@ -1,4 +1,8 @@
-import { MediaCmd, MediaState, Msg } from '@slimbar/shared';
+import { h, render } from 'preact';
+import { MediaCmd, MediaState, Msg, Settings, LayoutSync, DEFAULT_LAYOUT, WidgetSize } from '@slimbar/shared';
+import { getSettings, isSiteDisabled, watchSettings, getLayout, setLayout, watchLayout } from '../lib/storage';
+import { getEnabledWidgets, WidgetFrame } from '../registry';
+import { recordBarExpand } from '../lib/metrics';
 
 // Vanilla TS Bar & Dock implementation for SlimBar
 let barElement: HTMLElement | null = null;
@@ -6,7 +10,9 @@ let dockElement: HTMLElement | null = null;
 let isVisible = true;
 let isDockOpen = false;
 let activeMedia: MediaState | null = null;
-let volumeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+let expandTimeout: ReturnType<typeof setTimeout> | null = null;
+let collapseTimeout: ReturnType<typeof setTimeout> | null = null;
 
 export function toggleBar(): void {
   if (!barElement) return;
@@ -27,6 +33,7 @@ export function toggleDock(force?: boolean): void {
   isDockOpen = force !== undefined ? force : !isDockOpen;
   if (isDockOpen) {
     dockElement.classList.remove('collapsed');
+    recordBarExpand().catch(() => {});
   } else {
     dockElement.classList.add('collapsed');
   }
@@ -38,6 +45,10 @@ export function getActiveMedia(): MediaState | null {
 
 export function setActiveMedia(media: MediaState | null): void {
   activeMedia = media;
+}
+
+export function getIsDockOpen(): boolean {
+  return isDockOpen;
 }
 
 function sendMediaCommand(cmd: MediaCmd, value?: number): void {
@@ -56,27 +67,18 @@ function sendMediaCommand(cmd: MediaCmd, value?: number): void {
   }
 }
 
-function focusMediaTab(): void {
-  if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
-  try {
-    const tabId = activeMedia?.tabId ?? 0;
-    if (tabId) {
-      const msg: Msg = {
-        type: 'FOCUS_TAB',
-        tabId,
-      };
-      chrome.runtime.sendMessage(msg);
-    }
-  } catch (err) {
-    console.error('[SlimBar] Failed to focus media tab:', err);
-  }
-}
-
 export function mountBar(
   container: HTMLElement,
   shadow: ShadowRoot,
-  _host: HTMLElement
+  host: HTMLElement
 ): void {
+  // 0. Dev-only timing of mount to first paint (target < 100ms)
+  const isDev = Boolean(
+    (typeof import.meta !== 'undefined' && (import.meta as any).env?.DEV) ||
+    (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production')
+  );
+  const mountStart = performance.now();
+
   // 1. Inject isolated styles
   const style = document.createElement('style');
   style.textContent = `
@@ -84,10 +86,6 @@ export function mountBar(
       all: initial;
       display: block;
       position: fixed;
-      top: 0;
-      right: 0;
-      width: 44px;
-      height: 100vh;
       z-index: 2147483647;
       pointer-events: none;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -104,16 +102,44 @@ export function mountBar(
       --accent-contrast: #ffffff;
       --radius: 8px;
       --border: rgba(51, 65, 85, 0.7);
+      --dock-width: 340px;
+    }
+
+    /* Light Theme via data-theme */
+    :host([data-theme="light"]) {
+      --bg: rgba(255, 255, 255, 0.96);
+      --surface: #f1f5f9;
+      --surface-subtle: #e2e8f0;
+      --fg: #0f172a;
+      --fg-muted: #64748b;
+      --border: rgba(226, 232, 240, 0.9);
+    }
+
+    /* Dark Theme via data-theme */
+    :host([data-theme="dark"]), :host(:not([data-theme="light"])) {
+      --bg: rgba(18, 22, 32, 0.96);
+      --surface: #1e293b;
+      --surface-subtle: #172033;
+      --fg: #f8fafc;
+      --fg-muted: #94a3b8;
+      --border: rgba(51, 65, 85, 0.7);
     }
 
     @media (prefers-color-scheme: light) {
-      :host {
+      :host(:not([data-theme="dark"])) {
         --bg: rgba(255, 255, 255, 0.96);
         --surface: #f1f5f9;
         --surface-subtle: #e2e8f0;
         --fg: #0f172a;
         --fg-muted: #64748b;
         --border: rgba(226, 232, 240, 0.9);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after, :host, .slimbar-strip, .slimbar-dock {
+        transition: none !important;
+        animation: none !important;
       }
     }
 
@@ -129,35 +155,216 @@ export function mountBar(
       outline-offset: 2px;
     }
 
+    /* BASE STRIP */
     .slimbar-strip {
       pointer-events: auto;
       position: absolute;
-      top: 0;
-      right: 0;
-      width: 44px;
-      height: 100vh;
       background: var(--bg);
       color: var(--fg);
-      border-left: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: flex;
+      transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+      user-select: none;
+      z-index: 10;
+    }
+
+    /* BASE DOCK */
+    .slimbar-dock {
+      pointer-events: auto;
+      position: absolute;
+      background: var(--bg);
+      color: var(--fg);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       display: flex;
       flex-direction: column;
+      padding: 16px;
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+      transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+      user-select: none;
+      z-index: 5;
+    }
+
+    /* POSITION: RIGHT (Default) */
+    :host, :host.pos-right {
+      top: 0;
+      right: 0;
+      width: 44px;
+      height: 100vh;
+    }
+
+    :host.pos-right .slimbar-strip, :host(:not(.pos-left):not(.pos-top)) .slimbar-strip {
+      top: 0;
+      right: 0;
+      left: auto;
+      bottom: auto;
+      width: 44px;
+      height: 100vh;
+      flex-direction: column;
       align-items: center;
       justify-content: space-between;
       padding: 16px 0;
-      transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
-      user-select: none;
+      border-left: 1px solid var(--border);
+      border-right: none;
+      border-top: none;
+      border-bottom: none;
       box-shadow: -2px 0 16px rgba(0, 0, 0, 0.15);
-      z-index: 10;
     }
 
-    .slimbar-strip.hidden {
+    :host.pos-right .slimbar-strip.hidden, :host(:not(.pos-left):not(.pos-top)) .slimbar-strip.hidden {
       transform: translateX(44px);
       opacity: 0;
       pointer-events: none;
     }
 
+    :host.pos-right .slimbar-dock, :host(:not(.pos-left):not(.pos-top)) .slimbar-dock {
+      top: 0;
+      right: 44px;
+      left: auto;
+      width: var(--dock-width, 340px);
+      height: 100vh;
+      border-left: 1px solid var(--border);
+      border-right: none;
+      box-shadow: -6px 0 24px rgba(0, 0, 0, 0.25);
+    }
+
+    :host.pos-right .slimbar-dock.collapsed, :host(:not(.pos-left):not(.pos-top)) .slimbar-dock.collapsed {
+      transform: translateX(calc(var(--dock-width, 340px) + 50px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* POSITION: LEFT */
+    :host.pos-left {
+      top: 0;
+      left: 0;
+      right: auto;
+      width: 44px;
+      height: 100vh;
+    }
+
+    :host.pos-left .slimbar-strip {
+      top: 0;
+      left: 0;
+      right: auto;
+      bottom: auto;
+      width: 44px;
+      height: 100vh;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 0;
+      border-right: 1px solid var(--border);
+      border-left: none;
+      border-top: none;
+      border-bottom: none;
+      box-shadow: 2px 0 16px rgba(0, 0, 0, 0.15);
+    }
+
+    :host.pos-left .slimbar-strip.hidden {
+      transform: translateX(-44px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    :host.pos-left .slimbar-dock {
+      top: 0;
+      left: 44px;
+      right: auto;
+      width: var(--dock-width, 340px);
+      height: 100vh;
+      border-right: 1px solid var(--border);
+      border-left: none;
+      box-shadow: 6px 0 24px rgba(0, 0, 0, 0.25);
+    }
+
+    :host.pos-left .slimbar-dock.collapsed {
+      transform: translateX(calc(-1 * (var(--dock-width, 340px) + 50px)));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* POSITION: TOP */
+    :host.pos-top {
+      top: 0;
+      left: 0;
+      right: auto;
+      width: 100vw;
+      height: 44px;
+    }
+
+    :host.pos-top .slimbar-strip {
+      top: 0;
+      left: 0;
+      right: auto;
+      bottom: auto;
+      width: 100vw;
+      height: 44px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      border-left: none;
+      border-right: none;
+      border-top: none;
+      box-shadow: 0 2px 16px rgba(0, 0, 0, 0.15);
+    }
+
+    :host.pos-top .slimbar-strip.hidden {
+      transform: translateY(-44px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    :host.pos-top .slimbar-top {
+      flex-direction: row;
+      gap: 12px;
+      align-items: center;
+    }
+
+    :host.pos-top .slimbar-clock {
+      writing-mode: horizontal-tb;
+      text-orientation: initial;
+    }
+
+    :host.pos-top .slimbar-mid {
+      flex-direction: row;
+      gap: 10px;
+      align-items: center;
+    }
+
+    :host.pos-top .slimbar-btn-mini {
+      margin-top: 0;
+    }
+
+    :host.pos-top .slimbar-bottom {
+      flex-direction: row;
+      gap: 12px;
+      align-items: center;
+    }
+
+    :host.pos-top .slimbar-dock {
+      top: 44px;
+      right: 16px;
+      left: auto;
+      width: var(--dock-width, 340px);
+      height: auto;
+      max-height: calc(100vh - 60px);
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 0 0 var(--radius) var(--radius);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+
+    :host.pos-top .slimbar-dock.collapsed {
+      transform: translateY(-20px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Common Components */
     .slimbar-top {
       display: flex;
       flex-direction: column;
@@ -217,21 +424,22 @@ export function mountBar(
       object-fit: cover;
     }
 
-    .slimbar-mini-play-badge {
-      position: absolute;
-      bottom: -2px;
-      right: -2px;
-      width: 14px;
-      height: 14px;
-      background: var(--accent);
-      color: var(--accent-contrast);
+    .slimbar-btn-mini {
+      width: 26px;
+      height: 26px;
+      font-size: 11px;
       border-radius: 50%;
-      font-size: 8px;
-      font-weight: bold;
+      background: var(--surface);
+      color: var(--fg);
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      margin-top: 2px;
+    }
+
+    .slimbar-btn-mini:hover {
+      background: var(--accent);
+      color: var(--accent-contrast);
     }
 
     .slimbar-bottom {
@@ -239,34 +447,6 @@ export function mountBar(
       flex-direction: column;
       align-items: center;
       gap: 12px;
-    }
-
-    /* EXPANDED DOCK PANEL */
-    .slimbar-dock {
-      pointer-events: auto;
-      position: absolute;
-      top: 0;
-      right: 44px;
-      width: 320px;
-      height: 100vh;
-      background: var(--bg);
-      color: var(--fg);
-      border-left: 1px solid var(--border);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      display: flex;
-      flex-direction: column;
-      padding: 16px;
-      box-shadow: -6px 0 24px rgba(0, 0, 0, 0.25);
-      transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
-      user-select: none;
-      z-index: 5;
-    }
-
-    .slimbar-dock.collapsed {
-      transform: translateX(340px);
-      opacity: 0;
-      pointer-events: none;
     }
 
     .sb-dock-header {
@@ -301,153 +481,76 @@ export function mountBar(
       color: var(--fg);
     }
 
-    /* MUSIC WIDGET CARD */
-    .sb-music-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
+    /* Tasks Widget */
+    .sb-tasks-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
       border-radius: 10px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
     }
 
-    .sb-music-meta-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--fg-muted);
+    .sb-task-item {
+      transition: background 120ms ease;
     }
 
-    .sb-goto-btn {
-      background: transparent;
-      border: none;
-      color: var(--accent);
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      padding: 2px 4px;
-      border-radius: 4px;
-      transition: color 150ms ease;
+    .sb-task-item:hover, .sb-task-item:focus-within {
+      background: var(--surface-subtle) !important;
     }
 
-    .sb-goto-btn:hover {
-      text-decoration: underline;
+    .sb-task-item:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
     }
 
-    .sb-music-track-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+    .sb-task-delete-btn {
+      opacity: 0;
+      transition: opacity 120ms ease, background 120ms ease;
     }
 
-    .sb-art-48 {
-      width: 48px;
-      height: 48px;
-      border-radius: 8px;
-      object-fit: cover;
-      background: var(--surface-subtle);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      flex-shrink: 0;
+    .sb-task-item:hover .sb-task-delete-btn,
+    .sb-task-delete-btn:focus,
+    .sb-task-delete-btn:focus-visible {
+      opacity: 1 !important;
     }
 
-    .sb-track-info {
-      flex: 1;
-      min-width: 0;
+    .sb-task-delete-btn:hover {
+      background: rgba(239, 68, 68, 0.15) !important;
+      color: #ef4444 !important;
     }
 
-    .sb-track-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--fg);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    /* Notes Widget */
+    .sb-notes-textarea {
+      box-sizing: border-box;
+      transition: border-color 150ms ease;
     }
 
-    .sb-track-artist {
-      font-size: 11px;
-      color: var(--fg-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-top: 2px;
+    .sb-notes-textarea:focus-visible {
+      border-color: var(--accent) !important;
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
     }
 
-    .sb-controls-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      padding-top: 4px;
-      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    /* Pomodoro Widget */
+    .sb-progress-ring-circle {
+      transition: stroke-dashoffset 200ms linear, stroke 200ms ease;
     }
 
-    .sb-ctrl-btn {
-      background: transparent;
-      border: none;
-      color: var(--fg-muted);
-      cursor: pointer;
-      font-size: 14px;
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: color 150ms ease, background 150ms ease;
+    .sb-pomodoro-timer-digits {
+      font-variant-numeric: tabular-nums;
     }
 
-    .sb-ctrl-btn:hover {
-      background: var(--surface-subtle);
-      color: var(--fg);
+    /* Calendar Widget */
+    .sb-calendar-event-item {
+      transition: background 120ms ease;
     }
 
-    .sb-ctrl-btn-accent {
-      background: var(--accent);
-      color: var(--accent-contrast);
-      width: 34px;
-      height: 34px;
-      font-size: 13px;
-      font-weight: bold;
-      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.4);
-    }
-
-    .sb-ctrl-btn-accent:hover {
-      background: var(--accent-hover);
-      color: var(--accent-contrast);
-    }
-
-    .sb-volume-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 11px;
-      color: var(--fg-muted);
-      padding-top: 2px;
-    }
-
-    .sb-volume-slider {
-      flex: 1;
-      height: 4px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    .sb-empty-state {
-      padding: 16px 8px;
-      text-align: center;
-      font-size: 12px;
-      color: var(--fg-muted);
-      background: var(--surface-subtle);
-      border-radius: 8px;
+    .sb-calendar-event-item:hover, .sb-calendar-event-item:focus-visible {
+      background: var(--surface) !important;
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
     }
   `;
   shadow.appendChild(style);
@@ -488,7 +591,7 @@ export function mountBar(
   const midSec = document.createElement('div');
   midSec.className = 'slimbar-mid';
 
-  // #music button (Click to Play/Pause active track or toggle bar)
+  // #music button (artwork thumb or note icon, click toggles dock)
   const musicBtn = document.createElement('button');
   musicBtn.id = 'music';
   musicBtn.className = 'slimbar-btn';
@@ -502,17 +605,34 @@ export function mountBar(
 
   musicBtn.addEventListener('click', () => {
     try {
+      toggleDock();
+    } catch (err) {
+      console.error('[SlimBar] Music click error:', err);
+    }
+  });
+
+  // Collapsed play/pause button
+  const collapsedPlayBtn = document.createElement('button');
+  collapsedPlayBtn.id = 'collapsed-play';
+  collapsedPlayBtn.className = 'slimbar-btn slimbar-btn-mini';
+  collapsedPlayBtn.setAttribute('title', 'Play');
+  collapsedPlayBtn.setAttribute('aria-label', 'Play');
+  collapsedPlayBtn.textContent = '▶';
+
+  collapsedPlayBtn.addEventListener('click', () => {
+    try {
       if (activeMedia) {
         sendMediaCommand('toggle');
       } else {
         toggleDock();
       }
     } catch (err) {
-      console.error('[SlimBar] Music click error:', err);
+      console.error('[SlimBar] Collapsed play error:', err);
     }
   });
 
   midSec.appendChild(musicBtn);
+  midSec.appendChild(collapsedPlayBtn);
 
   // Bottom Section (Expand Chevron & Gear)
   const botSec = document.createElement('div');
@@ -550,7 +670,7 @@ export function mountBar(
   strip.appendChild(botSec);
   container.appendChild(strip);
 
-  // 3. Build EXPANDED DOCK PANEL (320px)
+  // 3. Build EXPANDED DOCK PANEL
   const dock = document.createElement('div');
   dock.className = 'slimbar-dock collapsed';
   dock.setAttribute('role', 'region');
@@ -565,6 +685,53 @@ export function mountBar(
   dockTitle.className = 'sb-dock-title';
   dockTitle.innerHTML = '<span>⚡</span> SlimBar';
 
+  // Profile Switcher (Study, Work, Chill)
+  const profileSwitcher = document.createElement('div');
+  profileSwitcher.className = 'sb-profile-switcher';
+  profileSwitcher.style.cssText = 'display: flex; gap: 4px; background: var(--surface); padding: 2px 4px; border-radius: 6px;';
+
+  const PROFILES = [
+    { id: 'study', label: 'Study' },
+    { id: 'work', label: 'Work' },
+    { id: 'chill', label: 'Chill' },
+  ];
+
+  function updateProfileButtons() {
+    profileSwitcher.innerHTML = '';
+    const activeProf = currentLayout.profile || 'study';
+
+    PROFILES.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.className = `sb-profile-btn ${activeProf === p.id ? 'active' : ''}`;
+      btn.textContent = p.label;
+      btn.setAttribute('aria-label', `Switch to ${p.label} profile`);
+      const isActive = activeProf === p.id;
+      btn.style.cssText = `
+        border: none;
+        background: ${isActive ? 'var(--accent)' : 'transparent'};
+        color: ${isActive ? 'var(--accent-contrast)' : 'var(--fg-muted)'};
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: all 120ms ease;
+      `;
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (currentLayout.profile === p.id) return;
+        currentLayout = {
+          ...currentLayout,
+          profile: p.id,
+        };
+        updateProfileButtons();
+        renderDockWidgets();
+        await setLayout(currentLayout);
+      });
+      profileSwitcher.appendChild(btn);
+    });
+  }
+
   const dockCloseBtn = document.createElement('button');
   dockCloseBtn.className = 'sb-close-btn';
   dockCloseBtn.setAttribute('aria-label', 'Close Dock');
@@ -572,21 +739,121 @@ export function mountBar(
   dockCloseBtn.addEventListener('click', () => toggleDock(false));
 
   dockHeader.appendChild(dockTitle);
+  dockHeader.appendChild(profileSwitcher);
   dockHeader.appendChild(dockCloseBtn);
   dock.appendChild(dockHeader);
 
-  // Music Widget Container inside Dock
-  const musicCard = document.createElement('div');
-  musicCard.id = 'dock-music-card';
-  musicCard.className = 'sb-music-card';
-  dock.appendChild(musicCard);
+  // Preact Widgets Mount Root
+  const widgetsRoot = document.createElement('div');
+  widgetsRoot.id = 'dock-widgets-root';
+  widgetsRoot.className = 'sb-dock-widgets-root';
+  widgetsRoot.style.cssText = 'display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex: 1;';
+  dock.appendChild(widgetsRoot);
 
   container.appendChild(dock);
 
-  // 4. Update Function for Music UI (both collapsed & expanded)
-  function updateMusicUI() {
+  // Layout state and Preact rendering
+  let currentLayout: LayoutSync = DEFAULT_LAYOUT;
+
+  function renderDockWidgets() {
+    const enabledWidgets = getEnabledWidgets(currentLayout, currentLayout.profile);
+    const profileKey = currentLayout.profile || 'study';
+    const profile = currentLayout.profiles?.[profileKey] || currentLayout.profiles?.study;
+    const sizes = profile?.sizes || {};
+
+    render(
+      h(
+        'div',
+        {
+          class: 'sb-dock-widgets-list',
+          style: { display: 'flex', flexDirection: 'column', gap: '8px' },
+        },
+        enabledWidgets.map((widget) => {
+          const size: WidgetSize = (sizes[widget.id] as WidgetSize) || 'compact';
+          return h(WidgetFrame, {
+            key: widget.id,
+            widget,
+            size,
+            ...(widget.id === 'music' ? { media: activeMedia } : {}),
+          });
+        })
+      ),
+      widgetsRoot
+    );
+  }
+
+  // Initial render of widgets from registry
+  updateProfileButtons();
+  renderDockWidgets();
+
+  getLayout().then((l) => {
+    if (l) {
+      currentLayout = l;
+      updateProfileButtons();
+      renderDockWidgets();
+    }
+  });
+
+  watchLayout((newL) => {
+    if (newL) {
+      currentLayout = newL;
+      updateProfileButtons();
+      renderDockWidgets();
+    }
+  });
+
+  // 4. Hover Debounce (Expand on mouseenter after 120ms, collapse on mouseleave after 400ms)
+  const handleMouseEnter = () => {
+    if (collapseTimeout) {
+      clearTimeout(collapseTimeout);
+      collapseTimeout = null;
+    }
+    if (!isDockOpen) {
+      expandTimeout = setTimeout(() => {
+        toggleDock(true);
+      }, 120);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    if (expandTimeout) {
+      clearTimeout(expandTimeout);
+      expandTimeout = null;
+    }
+    if (isDockOpen) {
+      collapseTimeout = setTimeout(() => {
+        toggleDock(false);
+      }, 400);
+    }
+  };
+
+  strip.addEventListener('mouseenter', handleMouseEnter);
+  strip.addEventListener('mouseleave', handleMouseLeave);
+  dock.addEventListener('mouseenter', handleMouseEnter);
+  dock.addEventListener('mouseleave', handleMouseLeave);
+
+  // Click outside to collapse dock
+  const handleDocClick = (e: MouseEvent) => {
+    if (!isDockOpen) return;
+    const path = e.composedPath ? e.composedPath() : [];
+    if (!path.includes(host) && !path.includes(container) && !path.includes(strip) && !path.includes(dock)) {
+      toggleDock(false);
+    }
+  };
+  document.addEventListener('pointerdown', handleDocClick, true);
+
+  // Keyboard accessibility: Escape key collapses the dock when open
+  const handleDocKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && isDockOpen) {
+      e.stopPropagation();
+      toggleDock(false);
+    }
+  };
+  document.addEventListener('keydown', handleDocKeyDown, true);
+
+  // 5. Update collapsed strip media controls
+  function updateCollapsedMediaUI() {
     try {
-      // (A) Update Collapsed Strip Button
       musicBtn.innerHTML = '';
       if (activeMedia) {
         if (activeMedia.artwork) {
@@ -601,158 +868,118 @@ export function mountBar(
           musicBtn.appendChild(noteSpan);
         }
 
-        const badge = document.createElement('span');
-        badge.className = 'slimbar-mini-play-badge';
-        badge.textContent = activeMedia.playing ? '⏸' : '▶';
-        musicBtn.appendChild(badge);
-
         musicBtn.setAttribute(
           'aria-label',
-          `${activeMedia.playing ? 'Pause' : 'Play'}: ${activeMedia.title || 'media'}`
+          `Music: ${activeMedia.title || 'Track'} - Toggle dock`
         );
         musicBtn.setAttribute('title', `${activeMedia.title || 'Playing'} - ${activeMedia.artist || 'Unknown'}`);
+
+        collapsedPlayBtn.textContent = activeMedia.playing ? '⏸' : '▶';
+        collapsedPlayBtn.setAttribute('aria-label', activeMedia.playing ? 'Pause' : 'Play');
+        collapsedPlayBtn.setAttribute('title', activeMedia.playing ? 'Pause' : 'Play');
       } else {
         const noteSpan = document.createElement('span');
         noteSpan.textContent = '🎵';
         musicBtn.appendChild(noteSpan);
         musicBtn.setAttribute('aria-label', 'Media Control - Nothing playing');
         musicBtn.setAttribute('title', 'Nothing playing');
+
+        collapsedPlayBtn.textContent = '▶';
+        collapsedPlayBtn.setAttribute('aria-label', 'Play');
+        collapsedPlayBtn.setAttribute('title', 'Nothing playing');
       }
-
-      // (B) Update Expanded Dock Card
-      musicCard.innerHTML = '';
-
-      if (!activeMedia) {
-        const emptyState = document.createElement('div');
-        emptyState.className = 'sb-empty-state';
-        emptyState.textContent = 'Nothing playing';
-        musicCard.appendChild(emptyState);
-        return;
-      }
-
-      // Meta Header (Status & "Go to tab")
-      const metaHeader = document.createElement('div');
-      metaHeader.className = 'sb-music-meta-header';
-
-      const statusSpan = document.createElement('span');
-      statusSpan.textContent = activeMedia.playing ? 'Now Playing' : 'Paused';
-      metaHeader.appendChild(statusSpan);
-
-      const gotoBtn = document.createElement('button');
-      gotoBtn.className = 'sb-goto-btn';
-      gotoBtn.setAttribute('aria-label', 'Go to tab');
-      gotoBtn.textContent = 'Go to tab ↗';
-      gotoBtn.addEventListener('click', focusMediaTab);
-      metaHeader.appendChild(gotoBtn);
-      musicCard.appendChild(metaHeader);
-
-      // Track Row (Artwork 48x48 + 1-line Title/Artist)
-      const trackRow = document.createElement('div');
-      trackRow.className = 'sb-music-track-row';
-
-      if (activeMedia.artwork) {
-        const artImg = document.createElement('img');
-        artImg.src = activeMedia.artwork;
-        artImg.alt = '';
-        artImg.className = 'sb-art-48';
-        trackRow.appendChild(artImg);
-      } else {
-        const placeholderArt = document.createElement('div');
-        placeholderArt.className = 'sb-art-48';
-        placeholderArt.textContent = '🎵';
-        trackRow.appendChild(placeholderArt);
-      }
-
-      const infoCol = document.createElement('div');
-      infoCol.className = 'sb-track-info';
-
-      const titleEl = document.createElement('div');
-      titleEl.className = 'sb-track-title';
-      titleEl.textContent = activeMedia.title || 'Unknown Title';
-      titleEl.setAttribute('title', activeMedia.title || '');
-
-      const artistEl = document.createElement('div');
-      artistEl.className = 'sb-track-artist';
-      artistEl.textContent = activeMedia.artist || 'Unknown Artist';
-      artistEl.setAttribute('title', activeMedia.artist || '');
-
-      infoCol.appendChild(titleEl);
-      infoCol.appendChild(artistEl);
-      trackRow.appendChild(infoCol);
-      musicCard.appendChild(trackRow);
-
-      // Controls Row (prev / play-pause / next)
-      const controlsRow = document.createElement('div');
-      controlsRow.className = 'sb-controls-row';
-
-      const prevBtn = document.createElement('button');
-      prevBtn.id = 'dock-music-prev';
-      prevBtn.className = 'sb-ctrl-btn';
-      prevBtn.setAttribute('aria-label', 'Previous track');
-      prevBtn.textContent = '⏮';
-      prevBtn.addEventListener('click', () => sendMediaCommand('prev'));
-      controlsRow.appendChild(prevBtn);
-
-      const playBtn = document.createElement('button');
-      playBtn.id = 'dock-music-play';
-      playBtn.className = 'sb-ctrl-btn sb-ctrl-btn-accent';
-      playBtn.setAttribute('aria-label', activeMedia.playing ? 'Pause' : 'Play');
-      playBtn.textContent = activeMedia.playing ? '⏸' : '▶';
-      playBtn.addEventListener('click', () => sendMediaCommand('toggle'));
-      controlsRow.appendChild(playBtn);
-
-      const nextBtn = document.createElement('button');
-      nextBtn.id = 'dock-music-next';
-      nextBtn.className = 'sb-ctrl-btn';
-      nextBtn.setAttribute('aria-label', 'Next track');
-      nextBtn.textContent = '⏭';
-      nextBtn.addEventListener('click', () => sendMediaCommand('next'));
-      controlsRow.appendChild(nextBtn);
-
-      musicCard.appendChild(controlsRow);
-
-      // Volume Slider Row (debounced 100ms)
-      const volumeRow = document.createElement('div');
-      volumeRow.className = 'sb-volume-row';
-
-      const volIcon = document.createElement('span');
-      volIcon.textContent = '🔊';
-      volumeRow.appendChild(volIcon);
-
-      const slider = document.createElement('input');
-      slider.type = 'range';
-      slider.id = 'dock-music-volume';
-      slider.className = 'sb-volume-slider';
-      slider.min = '0';
-      slider.max = '100';
-      slider.value = String(Math.round((activeMedia.volume ?? 1) * 100));
-      slider.setAttribute('aria-label', 'Volume slider');
-
-      slider.addEventListener('input', (e) => {
-        const val = Number((e.target as HTMLInputElement).value);
-        if (volumeDebounceTimer) clearTimeout(volumeDebounceTimer);
-        volumeDebounceTimer = setTimeout(() => {
-          sendMediaCommand('volume', val / 100);
-        }, 100);
-      });
-
-      volumeRow.appendChild(slider);
-      musicCard.appendChild(volumeRow);
     } catch (err) {
-      console.error('[SlimBar] Failed to update music UI:', err);
+      console.error('[SlimBar] Failed to update collapsed music UI:', err);
     }
   }
 
-  // Initial render
-  updateMusicUI();
+  updateCollapsedMediaUI();
 
-  // 5. Initial fetch of active media from background
+  // 6. Settings application (Theme, Position, Width, Accent, Disabled)
+  const applySettings = (settings: Settings) => {
+    if (!host) return;
+
+    // Theme: set data-theme attribute on host ('system' follows prefers-color-scheme)
+    const resolveTheme = (theme: 'system' | 'dark' | 'light') => {
+      if (theme === 'system') {
+        if (typeof window !== 'undefined' && window.matchMedia) {
+          return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        return 'dark';
+      }
+      return theme;
+    };
+
+    const resolvedTheme = resolveTheme(settings.theme || 'system');
+    host.setAttribute('data-theme', resolvedTheme);
+
+    // Position class (pos-right, pos-left, pos-top)
+    host.classList.remove('pos-right', 'pos-left', 'pos-top');
+    const pos = settings.position || 'right';
+    host.classList.add(`pos-${pos}`);
+
+    // Update dock expand button icon direction based on position
+    if (pos === 'left') {
+      expandBtn.textContent = '▶';
+    } else if (pos === 'top') {
+      expandBtn.textContent = '▼';
+    } else {
+      expandBtn.textContent = '◀';
+    }
+
+    // Width
+    const dockWidth = settings.width || 340;
+    host.style.setProperty('--dock-width', `${dockWidth}px`);
+
+    // Accent color
+    if (settings.accent) {
+      host.style.setProperty('--accent', settings.accent);
+    }
+
+    // Check disabled sites
+    const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+    const currentHref = typeof window !== 'undefined' ? window.location.href : '';
+    if (
+      isSiteDisabled(currentHost, settings.disabledSites) ||
+      isSiteDisabled(currentHref, settings.disabledSites)
+    ) {
+      host.style.display = 'none';
+    } else {
+      host.style.display = '';
+    }
+  };
+
+  // Initial settings load & live watch
+  getSettings().then(applySettings);
+  watchSettings((newSettings) => {
+    if (newSettings) applySettings(newSettings);
+  });
+
+  // System theme dynamic listener
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    const mql = window.matchMedia('(prefers-color-scheme: light)');
+    const handleThemeChange = () => {
+      getSettings().then((s) => {
+        if (s.theme === 'system') {
+          applySettings(s);
+        }
+      });
+    };
+    if (mql.addEventListener) {
+      mql.addEventListener('change', handleThemeChange);
+    } else if ((mql as any).addListener) {
+      (mql as any).addListener(handleThemeChange);
+    }
+  }
+
+  // 7. Initial fetch of active media from background
   if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
     try {
       chrome.runtime.sendMessage({ type: 'GET_ACTIVE_MEDIA' }, (res) => {
         if (res) {
           activeMedia = res;
-          updateMusicUI();
+          updateCollapsedMediaUI();
+          renderDockWidgets();
         }
       });
     } catch {
@@ -760,13 +987,14 @@ export function mountBar(
     }
   }
 
-  // 6. Listen for ACTIVE_MEDIA_CHANGED and TOGGLE_BAR messages
+  // 8. Listen for ACTIVE_MEDIA_CHANGED and TOGGLE_BAR messages
   if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((message) => {
       try {
         if (message?.type === 'ACTIVE_MEDIA_CHANGED') {
           activeMedia = message.state || null;
-          updateMusicUI();
+          updateCollapsedMediaUI();
+          renderDockWidgets();
         } else if (
           message?.type === 'TOGGLE_SIDEBAR_VISIBILITY' ||
           message?.type === 'TOGGLE_BAR'
@@ -779,11 +1007,19 @@ export function mountBar(
     });
   }
 
-  // 7. Direct Alt+S keyboard shortcut fallback
+  // 9. Direct Alt+S keyboard shortcut fallback
   window.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.altKey && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
       toggleBar();
     }
   });
+
+  // 10. Dev-only timing log (target < 100ms)
+  if (isDev) {
+    requestAnimationFrame(() => {
+      const elapsed = Math.round(performance.now() - mountStart);
+      console.log(`[SlimBar] Mount to first paint: ${elapsed}ms (target < 100ms)`);
+    });
+  }
 }

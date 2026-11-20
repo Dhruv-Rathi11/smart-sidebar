@@ -1,5 +1,5 @@
 import { MediaCmd, MediaSite, MediaState, Msg } from '@slimbar/shared';
-import { resolveMediaAdapter } from '../adapters';
+import { getAdapter } from '../adapters';
 
 interface BridgePayload {
   source: string;
@@ -19,20 +19,27 @@ export function setCurrentTabId(id: number | null): void {
   currentTabId = id;
 }
 
-export function fetchTabId(): void {
+export function fetchTabId(): Promise<number | null> {
   if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
-    try {
-      chrome.runtime.sendMessage({ type: 'WHO_AM_I' }, (res) => {
-        if (typeof res === 'number') {
-          currentTabId = res;
-        } else if (res && typeof res.tabId === 'number') {
-          currentTabId = res.tabId;
-        }
-      });
-    } catch {
-      // Ignore if context is invalidated
-    }
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage({ type: 'WHO_AM_I' }, (res) => {
+          if (typeof res === 'number') {
+            currentTabId = res;
+            resolve(res);
+          } else if (res && typeof res.tabId === 'number') {
+            currentTabId = res.tabId;
+            resolve(res.tabId);
+          } else {
+            resolve(null);
+          }
+        });
+      } catch {
+        resolve(null);
+      }
+    });
   }
+  return Promise.resolve(null);
 }
 let lastSentComparison: {
   title: string | null;
@@ -200,15 +207,29 @@ function attachElementListeners(el: HTMLMediaElement): void {
  */
 export function executeCommand(cmd: MediaCmd, value?: number): void {
   const el = getPrimaryMediaElement();
+  const adapter = getAdapter(window.location.href);
 
   switch (cmd) {
     case 'play':
-      el?.play().catch(() => {});
+      if (adapter?.id === 'spotify' && adapter.toggle) {
+        adapter.toggle();
+      } else {
+        el?.play().catch(() => {});
+      }
       break;
     case 'pause':
-      el?.pause();
+      if (adapter?.id === 'spotify' && adapter.toggle) {
+        adapter.toggle();
+      } else {
+        el?.pause();
+      }
       break;
     case 'toggle':
+      // Wire into executeCommand (adapter.toggle first when present)
+      if (adapter && typeof adapter.toggle === 'function') {
+        const handled = adapter.toggle();
+        if (handled) break;
+      }
       if (el) {
         if (el.paused || el.ended) {
           el.play().catch(() => {});
@@ -228,13 +249,15 @@ export function executeCommand(cmd: MediaCmd, value?: number): void {
       }
       break;
     case 'next': {
-      const adapter = resolveMediaAdapter(window.location.href);
-      adapter.next();
+      if (adapter) {
+        adapter.next();
+      }
       break;
     }
     case 'prev': {
-      const adapter = resolveMediaAdapter(window.location.href);
-      adapter.previous();
+      if (adapter) {
+        adapter.prev();
+      }
       break;
     }
   }
@@ -287,15 +310,29 @@ export function initMediaDetection(): void {
     });
   }
 
-  // 4. Query current tab id from background
+  // 4. Query current tab id from background via WHO_AM_I
   fetchTabId();
 
   // 5. Listen for runtime commands from background worker
   if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
-    chrome.runtime.onMessage.addListener((message) => {
+    chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (message?.type === 'MEDIA_COMMAND') {
-        if (!message.tabId || message.tabId === currentTabId) {
-          executeCommand(message.cmd, message.value);
+        const runIfMatch = (tabId: number | null) => {
+          if (tabId !== null && message.tabId === tabId) {
+            executeCommand(message.cmd, message.value);
+            sendResponse?.({ success: true });
+          } else {
+            sendResponse?.({ success: false, reason: 'Tab ID mismatch' });
+          }
+        };
+
+        if (currentTabId !== null) {
+          runIfMatch(currentTabId);
+        } else {
+          fetchTabId().then((id) => {
+            runIfMatch(id);
+          });
+          return true; // asynchronous sendResponse
         }
       }
     });

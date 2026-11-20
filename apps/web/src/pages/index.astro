@@ -1,34 +1,119 @@
 ---
 import Layout from '../layouts/Layout.astro';
+
+const apiUrl = import.meta.env.PUBLIC_API_URL || 'http://localhost:8787';
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
 ---
 
-<Layout title="Your Browser's Smart Control Dock">
-  <section style="padding: 90px 0 60px 0; text-align: center;">
+<Layout
+  title="Smart Sidebar & Universal Music Control for Chrome"
+  description="Control music across tabs, track events, and stay focused with an unobtrusive 44px dock on every webpage. 100% privacy-first."
+>
+  <!-- Hero Section -->
+  <section style="padding: 70px 0 50px 0; text-align: center;">
     <div class="container">
       <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 9999px; padding: 6px 16px; font-size: 0.85rem; color: #60a5fa; margin-bottom: 24px;">
-        <span>🚀 Manifest V3 Chrome Extension</span>
+        <span>⚡ Manifest V3 Chrome Extension</span>
         <span>•</span>
-        <span>Launching in 12 Weeks</span>
+        <span>Zero Telemetry</span>
+        <span>•</span>
+        <span>Isolated Shadow DOM</span>
       </div>
 
-      <h1 style="font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 800; line-height: 1.15; max-width: 820px; margin: 0 auto 20px auto; letter-spacing: -0.02em;">
+      <h1 style="font-size: clamp(2.4rem, 5vw, 3.8rem); font-weight: 800; line-height: 1.15; max-width: 860px; margin: 0 auto 20px auto; letter-spacing: -0.02em;">
         Stop context switching. <br />
         <span style="background: linear-gradient(135deg, #60a5fa, #3b82f6, #9333ea); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
           One slim bar on every page.
         </span>
       </h1>
 
-      <p style="font-size: 1.2rem; color: var(--text-secondary); max-width: 640px; margin: 0 auto 36px auto;">
-        A 44px slim floating bar that controls music across any tab, shows your upcoming events, manages quick tasks, and tracks LeetCode streaks — without ever leaving your workflow.
+      <p style="font-size: 1.15rem; color: var(--text-secondary); max-width: 680px; margin: 0 auto 36px auto; line-height: 1.6;">
+        A floating 44px dock that controls music across YouTube and Spotify, previews your next calendar meeting, tracks Pomodoro focus, and keeps coding streaks alive — without ever leaving your active tab.
       </p>
 
-      <div style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;">
-        <a href="/waitlist" class="btn btn-primary" style="padding: 12px 28px; font-size: 1rem;">
-          Get Early Access Free ⚡
+      <!-- Primary CTAs -->
+      <div style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 40px;">
+        <a href="#waitlist-section" class="btn btn-primary" style="padding: 13px 28px; font-size: 1rem;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <circle cx="12" cy="12" r="4"></circle>
+            <line x1="21.17" y1="8" x2="12" y2="8"></line>
+            <line x1="3.95" y1="6.06" x2="8.54" y2="14"></line>
+            <line x1="10.88" y1="21.94" x2="15.46" y2="14"></line>
+          </svg>
+          Add to Chrome (Early Access)
         </a>
-        <a href="/pricing" class="btn btn-secondary" style="padding: 12px 24px; font-size: 1rem;">
-          View Pricing (₹99 / mo)
+        <a href="/pricing" class="btn btn-secondary" style="padding: 13px 24px; font-size: 1rem;">
+          View Pricing (Free Core / Pro ₹99)
         </a>
+      </div>
+
+      <!-- Demo Mockup Slot -->
+      <div style="max-width: 860px; margin: 0 auto; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);">
+        <!-- Browser Chrome Bar -->
+        <div style="background: #0f172a; padding: 10px 16px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 12px;">
+          <div style="display: flex; gap: 6px;">
+            <span style="width: 10px; height: 10px; border-radius: 50%; background: #ef4444; display: inline-block;"></span>
+            <span style="width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; display: inline-block;"></span>
+            <span style="width: 10px; height: 10px; border-radius: 50%; background: #10b981; display: inline-block;"></span>
+          </div>
+          <div style="flex: 1; background: #1e293b; border-radius: 6px; padding: 4px 12px; font-size: 0.8rem; color: #94a3b8; text-align: left; font-family: monospace;">
+            https://github.com/developer/workspace
+          </div>
+        </div>
+
+        <!-- Simulated Web Page with SlimBar Floating Dock -->
+        <div style="position: relative; height: 320px; background: #090d16; padding: 24px; text-align: left; display: flex; justify-content: space-between;">
+          <!-- Simulated Page Content -->
+          <div style="max-width: 480px; opacity: 0.5;">
+            <div style="height: 18px; width: 140px; background: #1e293b; border-radius: 4px; margin-bottom: 16px;"></div>
+            <div style="height: 10px; width: 340px; background: #1e293b; border-radius: 4px; margin-bottom: 10px;"></div>
+            <div style="height: 10px; width: 280px; background: #1e293b; border-radius: 4px; margin-bottom: 10px;"></div>
+            <div style="height: 10px; width: 310px; background: #1e293b; border-radius: 4px; margin-bottom: 24px;"></div>
+            <div style="height: 60px; width: 100%; background: #1e293b; border-radius: 8px;"></div>
+          </div>
+
+          <!-- Floating SlimBar Mockup -->
+          <div style="background: rgba(15, 23, 42, 0.95); border: 1px solid #334155; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 14px; width: 280px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); backdrop-filter: blur(10px);">
+            <!-- Dock Header -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 8px;">
+              <span style="font-size: 0.85rem; font-weight: 700; color: #60a5fa;">⚡ SlimBar Dock</span>
+              <span style="font-size: 0.75rem; background: #1e293b; padding: 2px 8px; border-radius: 10px; color: #94a3b8;">Study</span>
+            </div>
+
+            <!-- Media Widget -->
+            <div style="background: #1e293b; border-radius: 8px; padding: 10px; display: flex; align-items: center; gap: 10px;">
+              <div style="width: 34px; height: 34px; border-radius: 6px; background: #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+                🎵
+              </div>
+              <div style="flex: 1; min-width: 0;">
+                <div style="font-size: 0.8rem; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                  Lofi Hip Hop Radio
+                </div>
+                <div style="font-size: 0.7rem; color: #94a3b8;">YouTube • Playing</div>
+              </div>
+              <div style="color: #60a5fa; font-size: 0.9rem;">⏸️ ⏭️</div>
+            </div>
+
+            <!-- Pomodoro & Calendar in Grid -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <div style="background: #1e293b; border-radius: 8px; padding: 8px; text-align: center;">
+                <div style="font-size: 0.7rem; color: #94a3b8;">Pomodoro</div>
+                <div style="font-size: 1.1rem; font-weight: 700; color: #10b981;">21:45</div>
+              </div>
+              <div style="background: #1e293b; border-radius: 8px; padding: 8px; text-align: center;">
+                <div style="font-size: 0.7rem; color: #94a3b8;">Next Event</div>
+                <div style="font-size: 0.8rem; font-weight: 600; color: #60a5fa; margin-top: 2px;">In 18m</div>
+              </div>
+            </div>
+
+            <!-- Quick Habit Counter -->
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: #94a3b8; background: #0f172a; padding: 6px 10px; border-radius: 6px;">
+              <span>LeetCode Streak</span>
+              <span style="font-weight: 700; color: #f59e0b;">🔥 14 Days</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -36,60 +121,313 @@ import Layout from '../layouts/Layout.astro';
   <!-- Feature Grid -->
   <section style="padding: 60px 0; border-top: 1px solid var(--border-color);">
     <div class="container">
-      <h2 style="text-align: center; font-size: 2rem; margin-bottom: 48px;">
-        Everything you need, right at screen edge
+      <h2 style="text-align: center; font-size: 2.2rem; font-weight: 700; margin-bottom: 12px;">
+        Designed for Deep Work & Zero Interruption
       </h2>
+      <p style="text-align: center; color: var(--text-secondary); max-width: 600px; margin: 0 auto 48px auto;">
+        Every widget is architected from the ground up for minimal memory usage, zero background drag, and pure privacy.
+      </p>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 24px;">
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px;">
           <div style="font-size: 2rem; margin-bottom: 14px;">🎵</div>
-          <h3 style="font-size: 1.25rem; margin-bottom: 8px;">Control Music From Any Tab</h3>
-          <p style="color: var(--text-secondary); font-size: 0.95rem;">
-            Play, pause, skip, and adjust volume for YouTube, Spotify Web, and YouTube Music without switching to the music tab. One click jumps straight to the playing tab.
+          <h3 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 8px;">Universal Media Hub</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            Pause, resume, skip, and scrub across YouTube, Spotify Web, and YouTube Music without hunting through dozens of open tabs. One click jumps straight to the audio source.
           </p>
         </div>
 
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px;">
           <div style="font-size: 2rem; margin-bottom: 14px;">🛡️</div>
-          <h3 style="font-size: 1.25rem; margin-bottom: 8px;">Isolated Shadow DOM</h3>
-          <p style="color: var(--text-secondary); font-size: 0.95rem;">
-            Mounted inside an isolated Shadow DOM container with <code style="color: #60a5fa;">all: initial</code>. It never interferes with the CSS, layout, or shortcuts of the websites you visit.
-          </p>
-        </div>
-
-        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px;">
-          <div style="font-size: 2rem; margin-bottom: 14px;">💻</div>
-          <h3 style="font-size: 1.25rem; margin-bottom: 8px;">Developer & Student Widgets</h3>
-          <p style="color: var(--text-secondary); font-size: 0.95rem;">
-            Keep your LeetCode problem streak alive, monitor GitHub daily contributions, and track exam & hackathon countdowns directly from your browser bar.
-          </p>
-        </div>
-
-        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px;">
-          <div style="font-size: 2rem; margin-bottom: 14px;">🔒</div>
-          <h3 style="font-size: 1.25rem; margin-bottom: 8px;">100% Privacy-First</h3>
-          <p style="color: var(--text-secondary); font-size: 0.95rem;">
-            Zero trackers. Zero telemetry. Page contents are never read or transmitted. Your tasks, notes, and habits stay strictly on your device.
+          <h3 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 8px;">Isolated Shadow DOM</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            Mounted inside an isolated Shadow DOM container with <code style="color: #60a5fa;">all: initial</code>. It never alters or conflicts with the styles, keyboard shortcuts, or scripts of any website you visit.
           </p>
         </div>
 
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px;">
           <div style="font-size: 2rem; margin-bottom: 14px;">⏳</div>
-          <h3 style="font-size: 1.25rem; margin-bottom: 8px;">Manifest V3 Focus Timer</h3>
-          <p style="color: var(--text-secondary); font-size: 0.95rem;">
-            Reliable 25/5 Pomodoro timer built with <code style="color: #60a5fa;">chrome.alarms</code> and the Offscreen Document API for bell chimes that never get terminated when the service worker sleeps.
+          <h3 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 8px;">Manifest V3 Focus Timer</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            Reliable 25/5 Pomodoro timer engineered with <code style="color: #60a5fa;">chrome.alarms</code>. Bell chimes play via the Offscreen Document API and never get cut off when background workers sleep.
           </p>
         </div>
 
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px;">
-          <div style="font-size: 2rem; margin-bottom: 14px;">🎨</div>
-          <h3 style="font-size: 1.25rem; margin-bottom: 8px;">Custom Layouts & Profiles</h3>
-          <p style="color: var(--text-secondary); font-size: 0.95rem;">
-            Switch instantly between <em>Study</em>, <em>Work</em>, and <em>Chill</em> modes. Reorder widgets, customize cards, and share your layout profiles via JSON export.
+          <div style="font-size: 2rem; margin-bottom: 14px;">📅</div>
+          <h3 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 8px;">Read-Only Google Calendar</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            See upcoming events and click meeting links instantly. Adheres to Google's Limited Use policy: calendar data stays cached on your machine and never touches our servers.
+          </p>
+        </div>
+
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px;">
+          <div style="font-size: 2rem; margin-bottom: 14px;">💻</div>
+          <h3 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 8px;">Developer Habit Trackers</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            Keep your LeetCode problem streak alive, monitor GitHub daily contributions, and track exam & hackathon countdowns directly from your browser's edge.
+          </p>
+        </div>
+
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px;">
+          <div style="font-size: 2rem; margin-bottom: 14px;">🔒</div>
+          <h3 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 8px;">End-to-End Encrypted Sync</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            Pro users can sync layout profiles across multiple laptops. All data is encrypted client-side with AES-GCM-256 before leaving your browser; our cloud stores only zero-knowledge ciphertext.
           </p>
         </div>
       </div>
     </div>
   </section>
-</Layout>
 
+  <!-- Free vs Pro Summary Table -->
+  <section style="padding: 60px 0; border-top: 1px solid var(--border-color);">
+    <div class="container" style="max-width: 860px;">
+      <h2 style="text-align: center; font-size: 2.2rem; font-weight: 700; margin-bottom: 12px;">
+        Free Forever Core, Pro for Power Sync
+      </h2>
+      <p style="text-align: center; color: var(--text-secondary); margin-bottom: 40px;">
+        No arbitrary lock-ins. Every core productivity feature is free forever.
+      </p>
+
+      <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; overflow: hidden;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.95rem;">
+          <thead>
+            <tr style="border-bottom: 1px solid var(--border-color); background: rgba(15, 23, 42, 0.5);">
+              <th style="padding: 16px 20px; text-align: left;">Feature</th>
+              <th style="padding: 16px 20px; text-align: center; width: 180px;">SlimBar Free</th>
+              <th style="padding: 16px 20px; text-align: center; width: 180px; color: var(--accent);">SlimBar Pro</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom: 1px solid var(--border-color);">
+              <td style="padding: 14px 20px;">Price</td>
+              <td style="padding: 14px 20px; text-align: center; font-weight: 600;">₹0 Forever</td>
+              <td style="padding: 14px 20px; text-align: center; font-weight: 700; color: #10b981;">₹99/mo or ₹1,999 Life</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-color);">
+              <td style="padding: 14px 20px;">Universal Music Control (YouTube, Spotify)</td>
+              <td style="padding: 14px 20px; text-align: center;">✓ Included</td>
+              <td style="padding: 14px 20px; text-align: center;">✓ Included</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-color);">
+              <td style="padding: 14px 20px;">Pomodoro Focus Timer & Bell Sounds</td>
+              <td style="padding: 14px 20px; text-align: center;">✓ Included</td>
+              <td style="padding: 14px 20px; text-align: center;">✓ + Custom Sounds</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-color);">
+              <td style="padding: 14px 20px;">Google Calendar Accounts</td>
+              <td style="padding: 14px 20px; text-align: center;">1 Account</td>
+              <td style="padding: 14px 20px; text-align: center;">Unlimited Accounts</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-color);">
+              <td style="padding: 14px 20px;">Custom Layout Profiles</td>
+              <td style="padding: 14px 20px; text-align: center;">2 Profiles</td>
+              <td style="padding: 14px 20px; text-align: center;">Unlimited Profiles</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-color);">
+              <td style="padding: 14px 20px;">End-to-End Encrypted Cloud Sync</td>
+              <td style="padding: 14px 20px; text-align: center; color: var(--text-secondary);">-</td>
+              <td style="padding: 14px 20px; text-align: center; font-weight: 600; color: #38bdf8;">✓ AES-GCM-256</td>
+            </tr>
+            <tr>
+              <td style="padding: 14px 20px;">Simultaneous Browser Activations</td>
+              <td style="padding: 14px 20px; text-align: center;">1 Device</td>
+              <td style="padding: 14px 20px; text-align: center;">Up to 3 Devices</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="text-align: center; margin-top: 24px;">
+        <a href="/pricing" style="color: var(--accent); font-weight: 600; font-size: 0.95rem;">
+          View full plan comparison & student discounts →
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Privacy Promise Section -->
+  <section style="padding: 60px 0; border-top: 1px solid var(--border-color); background: rgba(19, 27, 46, 0.4);">
+    <div class="container" style="max-width: 860px; text-align: center;">
+      <span style="font-size: 2.2rem;">🔒</span>
+      <h2 style="font-size: 2.2rem; font-weight: 700; margin-top: 8px; margin-bottom: 16px;">
+        Our Uncompromising Privacy Promise
+      </h2>
+      <p style="color: var(--text-secondary); font-size: 1.05rem; line-height: 1.7; margin-bottom: 32px;">
+        Most browser extensions scan your browsing history or inject tracking scripts. <strong>SlimBar is strictly anti-telemetry</strong>. We cannot see the web pages you visit, the forms you fill, or your private notes.
+      </p>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; text-align: left;">
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 20px; border-radius: 10px;">
+          <strong style="color: #60a5fa; display: block; margin-bottom: 6px;">Zero DOM Reading</strong>
+          <span style="font-size: 0.9rem; color: var(--text-secondary);">We never read, inspect, or log the HTML, text, or forms of websites you visit.</span>
+        </div>
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 20px; border-radius: 10px;">
+          <strong style="color: #10b981; display: block; margin-bottom: 6px;">Local-First Storage</strong>
+          <span style="font-size: 0.9rem; color: var(--text-secondary);">Tasks, notes, Pomodoro records, and streaks stay inside your browser's private local storage.</span>
+        </div>
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 20px; border-radius: 10px;">
+          <strong style="color: #ec4899; display: block; margin-bottom: 6px;">Client-Side Cryptography</strong>
+          <span style="font-size: 0.9rem; color: var(--text-secondary);">Cloud sync uses PBKDF2 with 310,000 iterations. We only hold ciphertext and cannot decrypt it.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ Section -->
+  <section style="padding: 60px 0; border-top: 1px solid var(--border-color);">
+    <div class="container" style="max-width: 800px;">
+      <h2 style="text-align: center; font-size: 2.2rem; font-weight: 700; margin-bottom: 40px;">
+        Frequently Asked Questions
+      </h2>
+
+      <div style="display: flex; flex-direction: column; gap: 18px;">
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px;">
+          <h3 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">Does SlimBar slow down web pages?</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            No. SlimBar mounts via an isolated Shadow DOM container with <code style="color: #60a5fa;">all: initial</code>. Its script overhead is minimal (<100ms first paint) and runs on-demand without constantly evaluating the host page.
+          </p>
+        </div>
+
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px;">
+          <h3 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">Can SlimBar see my passwords, banking, or email text?</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            Never. SlimBar content scripts do not read DOM content, form inputs, or keystrokes. You can also add sensitive domains to the <em>Disabled Sites</em> blacklist in Options to completely prevent SlimBar from injecting on those pages.
+          </p>
+        </div>
+
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px;">
+          <h3 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">How does Google Calendar data work?</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            SlimBar requests read-only calendar access (<code style="color: #60a5fa;">calendar.events.readonly</code>) using your local Google session. Meeting titles and countdowns are cached strictly in your browser's local memory and are never sent to SlimBar servers.
+          </p>
+        </div>
+
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px;">
+          <h3 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">Do you offer student discounts?</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            Yes! Students with an active university or college email (.edu / college domain) get 50% off SlimBar Pro. Email us at <strong style="color: #60a5fa;">students@slimbar.dev</strong> for your coupon code.
+          </p>
+        </div>
+
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px;">
+          <h3 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">What is your refund policy?</h3>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6;">
+            We offer a full 14-day 100% money-back guarantee. If you are not satisfied for any reason, email billing@slimbar.dev within 14 days of purchase for a prompt refund.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Waitlist Form Section -->
+  <section id="waitlist-section" style="padding: 70px 0; border-top: 1px solid var(--border-color); background: var(--bg-card);">
+    <div class="container" style="max-width: 540px;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <span style="font-size: 2.2rem;">⚡</span>
+        <h2 style="font-size: 2rem; font-weight: 700; margin-top: 8px;">Get Early Access & Free Pro Perks</h2>
+        <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 6px;">
+          Join the beta waitlist. Early testers receive a complimentary 3-month Pro upgrade upon Chrome Web Store release.
+        </p>
+      </div>
+
+      <form id="hero-waitlist-form" data-api-url={apiUrl} style="display: flex; flex-direction: column; gap: 16px;">
+        <!-- Honeypot field (hidden from real users, filled by bots) -->
+        <input type="text" name="honeypot" id="hero-honeypot" style="display: none !important;" tabindex="-1" autocomplete="off" />
+
+        <div>
+          <label for="hero-email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;">
+            Your email address
+          </label>
+          <input
+            type="email"
+            id="hero-email"
+            name="email"
+            required
+            placeholder="you@college.edu or dev@work.com"
+            style="width: 100%; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: #0f172a; color: #fff; font-size: 0.95rem; outline: none;"
+          />
+        </div>
+
+        <div>
+          <label for="hero-source" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;">
+            Primary usage
+          </label>
+          <select
+            id="hero-source"
+            name="source"
+            style="width: 100%; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: #0f172a; color: #fff; font-size: 0.95rem; outline: none;"
+          >
+            <option value="student_coder">Student / LeetCode & College</option>
+            <option value="software_developer">Software Developer</option>
+            <option value="freelancer_remote">Remote Worker / Freelancer</option>
+            <option value="other">General Productivity</option>
+          </select>
+        </div>
+
+        <!-- Cloudflare Turnstile container -->
+        <div class="cf-turnstile" data-sitekey={siteKey} data-theme="dark" style="margin: 6px 0;"></div>
+
+        <button type="submit" id="hero-submit-btn" class="btn btn-primary" style="justify-content: center; padding: 12px; font-size: 1rem;">
+          Reserve My Beta Spot ⚡
+        </button>
+
+        <div id="hero-status-message" style="display: none; font-size: 0.9rem; text-align: center; padding: 10px; border-radius: 6px;"></div>
+      </form>
+    </div>
+  </section>
+
+  <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <script is:inline>
+    const heroForm = document.getElementById('hero-waitlist-form');
+    const heroMsg = document.getElementById('hero-status-message');
+    const heroBtn = document.getElementById('hero-submit-btn');
+
+    if (heroForm) {
+      heroForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        heroMsg.style.display = 'none';
+        heroBtn.disabled = true;
+        heroBtn.textContent = 'Saving spot...';
+
+        const apiUrl = heroForm.getAttribute('data-api-url') || 'http://localhost:8787';
+        const email = document.getElementById('hero-email').value.trim();
+        const source = document.getElementById('hero-source').value;
+        const honeypot = document.getElementById('hero-honeypot')?.value || '';
+        const turnstileInput = heroForm.querySelector('[name="cf-turnstile-response"]');
+        const turnstileToken = turnstileInput ? turnstileInput.value : '';
+
+        try {
+          const res = await fetch(`${apiUrl}/v1/waitlist`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, source, turnstileToken, honeypot }),
+          });
+
+          heroMsg.style.display = 'block';
+
+          if (res.ok) {
+            heroMsg.style.background = 'rgba(16, 185, 129, 0.15)';
+            heroMsg.style.color = '#10b981';
+            heroMsg.textContent = '🎉 You are on the list! Check your inbox for confirmation.';
+            heroForm.reset();
+          } else {
+            const data = await res.json().catch(() => ({}));
+            heroMsg.style.background = 'rgba(239, 68, 68, 0.15)';
+            heroMsg.style.color = '#ef4444';
+            heroMsg.textContent = data.error || 'Failed to submit. Please try again.';
+          }
+        } catch (_) {
+          heroMsg.style.display = 'block';
+          heroMsg.style.background = 'rgba(239, 68, 68, 0.15)';
+          heroMsg.style.color = '#ef4444';
+          heroMsg.textContent = 'Network error. Please try again.';
+        } finally {
+          heroBtn.disabled = false;
+          heroBtn.textContent = 'Reserve My Beta Spot ⚡';
+        }
+      });
+    }
+  </script>
+</Layout>

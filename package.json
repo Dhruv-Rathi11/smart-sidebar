@@ -12,6 +12,13 @@
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
+    "test:e2e": "pnpm --filter @slimbar/extension test:e2e",
+    "check:size": "node scripts/check-bundle-size.js",
+    "wl:list": "pnpm --filter @slimbar/api run wl:list",
+    "wl:approve": "pnpm --filter @slimbar/api run wl:approve",
+    "wl:reject": "pnpm --filter @slimbar/api run wl:reject",
+    "wl:export": "pnpm --filter @slimbar/api run wl:export",
+    "wl:invite": "pnpm --filter @slimbar/api run wl:invite",
     "format": "prettier --write .",
     "prepare": "husky"
   },
@@ -22,6 +29,7 @@
     "husky": "^9.1.7",
     "lint-staged": "^15.3.0",
     "prettier": "^3.4.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.19.1",
     "vitest": "^2.1.8"

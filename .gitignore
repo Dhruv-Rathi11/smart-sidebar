@@ -17,6 +17,8 @@ build/
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
 *.pem
 *.key
 
@@ -34,9 +36,17 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+*.csv
 
 # Test coverage
 coverage/
 playwright-report/
 test-results/
+
+# Database
+*.sqlite
+
+# Rust / Tauri
+target/
+src-tauri/target/
 

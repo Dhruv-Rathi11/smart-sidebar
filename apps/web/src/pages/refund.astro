@@ -2,33 +2,67 @@
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Refund Policy">
+<Layout title="Refund Policy" description="SlimBar 14-day hassle-free refund policy.">
   <section style="padding: 60px 0;">
-    <div class="container" style="max-width: 800px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 40px;">
-      <h1 style="font-size: 2.2rem; margin-bottom: 8px;">Refund Policy</h1>
-      <p style="color: var(--text-secondary); margin-bottom: 24px; font-size: 0.9rem;">
-        Effective Date: November 2026
+    <div class="container" style="max-width: 820px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 40px;">
+      
+      <!-- Mandatory Review Disclaimer -->
+      <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid #f59e0b; border-radius: 8px; padding: 14px 18px; margin-bottom: 28px; font-size: 0.88rem; color: #fbbf24; line-height: 1.5;">
+        ⚠️ <strong>Notice:</strong> This document is a draft prepared for operational guidance and compliance demonstration. Please have a qualified lawyer or legal counsel review prior to commercial launch.
+      </div>
+
+      <h1 style="font-size: 2.4rem; font-weight: 800; margin-bottom: 8px;">Refund Policy</h1>
+      <p style="color: var(--text-secondary); margin-bottom: 28px; font-size: 0.9rem;">
+        Effective Date: November 2026 • Last updated: November 2026
       </p>
 
-      <div style="display: flex; flex-direction: column; gap: 20px; font-size: 0.95rem; color: #cbd5e1; line-height: 1.7;">
-        <h2 style="color: #fff; font-size: 1.3rem;">14-Day Money Back Guarantee</h2>
-        <p>
-          We want you to love using SlimBar. If you are not completely satisfied with your SlimBar Pro purchase for any reason within <strong>14 days</strong> of your initial transaction, we will issue a full 100% refund — no questions asked.
-        </p>
+      <div style="display: flex; flex-direction: column; gap: 24px; font-size: 0.95rem; color: #cbd5e1; line-height: 1.7;">
+        <div>
+          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">14-Day Money-Back Guarantee</h2>
+          <p>
+            We take pride in building a lightweight, fast, and privacy-respecting sidebar extension. We want you to be 100% satisfied with your SlimBar Pro upgrade. If SlimBar does not meet your expectations for any reason, you are entitled to a full, no-questions-asked refund within <strong>14 calendar days</strong> of your initial purchase date.
+          </p>
+        </div>
 
-        <h2 style="color: #fff; font-size: 1.3rem;">How to Request a Refund</h2>
-        <p>
-          To request a refund, simply email us at <strong>billing@slimbar.dev</strong> with:
-        </p>
-        <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px;">
-          <li>Your billing email address</li>
-          <li>Your Lemon Squeezy order number or license key</li>
-        </ul>
-        <p>
-          Refunds are typically processed within 2–3 business days back to your original payment method.
-        </p>
+        <div>
+          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">Eligible Purchases</h2>
+          <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px;">
+            <li><strong>Pro Yearly Plans:</strong> Eligible within 14 days of the initial subscription payment.</li>
+            <li><strong>Pro Lifetime Plans:</strong> Eligible within 14 days of the purchase date.</li>
+            <li><strong>Pro Monthly Plans:</strong> Eligible within 14 days of the initial first-month purchase.</li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">How to Request a Refund</h2>
+          <p>
+            To initiate a refund, please send an email to <strong>billing@slimbar.dev</strong> from the email address used at checkout with the subject line <em>&quot;Refund Request&quot;</em>, including:
+          </p>
+          <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
+            <li>Your billing email address</li>
+            <li>Your Lemon Squeezy order number or license key</li>
+            <li>(Optional) Any brief feedback on why SlimBar wasn&#39;t the right fit for you</li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">Processing Time</h2>
+          <p>
+            Once received, our billing team will process your refund via Lemon Squeezy within 1 to 2 business days. The funds will return to your original payment method (credit card, PayPal, UPI, or Apple Pay) according to your banking institution&#39;s posting timeline (typically 3–5 business days).
+          </p>
+          <p style="margin-top: 8px;">
+            Upon refund completion, the associated license key and cloud sync activations are deactivated. You may continue using SlimBar on the Free tier indefinitely.
+          </p>
+        </div>
+
+        <div>
+          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">Questions?</h2>
+          <p>
+            If you have any questions regarding billing or our refund process, please reach out directly to <strong>billing@slimbar.dev</strong>.
+          </p>
+        </div>
       </div>
+
     </div>
   </section>
 </Layout>
-

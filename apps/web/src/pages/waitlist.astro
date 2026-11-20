@@ -1,19 +1,25 @@
 ---
 import Layout from '../layouts/Layout.astro';
+
+const apiUrl = import.meta.env.PUBLIC_API_URL || 'http://localhost:8787';
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
 ---
 
-<Layout title="Join the Early Access Waitlist">
+<Layout title="Join the Early Access Waitlist" description="Reserve your spot for the SlimBar beta launch on the Chrome Web Store.">
   <section style="padding: 80px 0; max-width: 520px; margin: 0 auto;">
     <div class="container" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 36px;">
       <div style="text-align: center; margin-bottom: 24px;">
         <span style="font-size: 2.2rem;">⚡</span>
         <h1 style="font-size: 1.8rem; font-weight: 700; margin-top: 8px;">Get Early Access</h1>
         <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 6px;">
-          Be among the first 100 beta testers to try SlimBar before the Chrome Web Store launch.
+          Be among the first 100 beta testers to try SlimBar before the public Chrome Web Store launch.
         </p>
       </div>
 
-      <form id="waitlist-form" style="display: flex; flex-direction: column; gap: 16px;">
+      <form id="waitlist-form" data-api-url={apiUrl} style="display: flex; flex-direction: column; gap: 16px;">
+        <!-- Honeypot anti-spam field -->
+        <input type="text" name="honeypot" style="display:none !important;" tabindex="-1" autocomplete="off" />
+
         <div>
           <label for="email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;">
             Email address
@@ -37,7 +43,7 @@ import Layout from '../layouts/Layout.astro';
             name="source"
             style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: #0f172a; color: #fff; font-size: 0.95rem; outline: none;"
           >
-            <option value="student_coder">Student / LeetCode & College (AOC)</option>
+            <option value="student_coder">Student / LeetCode &amp; College (AOC)</option>
             <option value="software_developer">Working Software Engineer</option>
             <option value="freelancer_remote">Freelancer / Remote Worker</option>
             <option value="other">General Productivity</option>
@@ -45,7 +51,7 @@ import Layout from '../layouts/Layout.astro';
         </div>
 
         <!-- Cloudflare Turnstile container -->
-        <div class="cf-turnstile" data-sitekey="1x00000000000000000000AA" data-theme="dark" style="margin: 8px 0;"></div>
+        <div class="cf-turnstile" data-sitekey={siteKey} data-theme="dark" style="margin: 8px 0;"></div>
 
         <button type="submit" id="submit-btn" class="btn btn-primary" style="justify-content: center; padding: 12px; font-size: 1rem;">
           Reserve My Spot ⚡
@@ -68,22 +74,30 @@ import Layout from '../layouts/Layout.astro';
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      msg.style.display = 'none';
       submitBtn.disabled = true;
       submitBtn.textContent = 'Saving spot...';
 
-      const email = document.getElementById('email').value;
+      const apiUrl = form.getAttribute('data-api-url') || 'http://localhost:8787';
+      const email = document.getElementById('email').value.trim();
       const source = document.getElementById('source').value;
+      const honeypotInput = form.querySelector('[name="honeypot"]');
+      const honeypot = honeypotInput ? honeypotInput.value : '';
       const turnstileInput = form.querySelector('[name="cf-turnstile-response"]');
-      const turnstileToken = turnstileInput ? turnstileInput.value : 'dummy-dev-token';
+      const turnstileToken = turnstileInput ? turnstileInput.value : '';
 
       try {
-        const res = await fetch('https://api.slimbar.dev/v1/waitlist', {
+        const res = await fetch(`${apiUrl}/v1/waitlist`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, source, turnstileToken }),
+          body: JSON.stringify({ email, source, turnstileToken, honeypot }),
         });
 
-        const data = await res.json();
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (_) {}
+
         msg.style.display = 'block';
 
         if (res.ok) {
@@ -91,16 +105,40 @@ import Layout from '../layouts/Layout.astro';
           msg.style.color = '#10b981';
           msg.textContent = '🎉 You are on the waitlist! Check your inbox for confirmation.';
           form.reset();
-        } else {
+          if (typeof window.turnstile !== 'undefined' && typeof window.turnstile.reset === 'function') {
+            try {
+              window.turnstile.reset();
+            } catch (resetErr) {
+              console.warn('Failed to reset Turnstile widget:', resetErr);
+            }
+          }
+        } else if (res.status === 429) {
+          console.error('[Waitlist] Rate limit reached:', res.status, data);
           msg.style.background = 'rgba(239, 68, 68, 0.15)';
           msg.style.color = '#ef4444';
-          msg.textContent = data.error || 'Something went wrong. Please try again.';
+          msg.textContent = 'Too many requests. Please wait a minute and try again.';
+        } else if (res.status === 400) {
+          console.error('[Waitlist] Bad request:', res.status, data);
+          msg.style.background = 'rgba(239, 68, 68, 0.15)';
+          msg.style.color = '#ef4444';
+          msg.textContent = (data && data.error) ? data.error : 'Please provide a valid email address.';
+        } else if (res.status >= 500) {
+          console.error('[Waitlist] Server error:', res.status, data);
+          msg.style.background = 'rgba(239, 68, 68, 0.15)';
+          msg.style.color = '#ef4444';
+          msg.textContent = 'Server temporarily unavailable, please try again shortly.';
+        } else {
+          console.error('[Waitlist] Request failed:', res.status, data);
+          msg.style.background = 'rgba(239, 68, 68, 0.15)';
+          msg.style.color = '#ef4444';
+          msg.textContent = (data && data.error) ? data.error : 'Something went wrong. Please try again.';
         }
       } catch (err) {
+        console.error('[Waitlist] Network error:', err);
         msg.style.display = 'block';
         msg.style.background = 'rgba(239, 68, 68, 0.15)';
         msg.style.color = '#ef4444';
-        msg.textContent = 'Network error. Please check your connection.';
+        msg.textContent = "Unable to connect to server. Please check your internet connection.";
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Reserve My Spot ⚡';
@@ -108,4 +146,3 @@ import Layout from '../layouts/Layout.astro';
     });
   </script>
 </Layout>
-

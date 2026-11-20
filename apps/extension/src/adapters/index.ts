@@ -1,28 +1,46 @@
-import { MediaAdapter } from './base';
-import { YouTubeAdapter } from './youtube';
-import { YTMusicAdapter } from './ytmusic';
-import { SpotifyAdapter } from './spotify';
-import { GenericMediaAdapter } from './generic';
+import { Adapter } from './types';
+import { youtubeAdapter } from './youtube';
+import { ytmusicAdapter } from './ytmusic';
+import { spotifyAdapter } from './spotify';
 
-export * from './base';
+export * from './types';
+export * from './clickFirst';
 export * from './youtube';
 export * from './ytmusic';
 export * from './spotify';
-export * from './generic';
 
-const adapters: MediaAdapter[] = [
-  new YTMusicAdapter(),
-  new YouTubeAdapter(),
-  new SpotifyAdapter(),
-  new GenericMediaAdapter(),
+export const adapters: Adapter[] = [
+  ytmusicAdapter, // Check music.youtube.com before youtube.com
+  youtubeAdapter,
+  spotifyAdapter,
 ];
 
-export function resolveMediaAdapter(url: string): MediaAdapter {
-  for (const adapter of adapters) {
-    if (adapter.isSupported(url)) {
-      return adapter;
+/**
+ * Resolves the site-specific Adapter for a given URL, or null if no adapter matches.
+ */
+export function getAdapter(url: URL | string): Adapter | null {
+  try {
+    const urlObj = typeof url === 'string' ? new URL(url) : url;
+    for (const adapter of adapters) {
+      if (adapter.match(urlObj)) {
+        return adapter;
+      }
     }
+  } catch {
+    return null;
   }
-  return new GenericMediaAdapter();
+  return null;
 }
 
+/**
+ * Backwards compatibility helper for existing callers
+ */
+export function resolveMediaAdapter(url: string) {
+  const adapter = getAdapter(url);
+  return {
+    next: () => adapter?.next() ?? false,
+    prev: () => adapter?.prev() ?? false,
+    previous: () => adapter?.prev() ?? false,
+    toggle: () => adapter?.toggle?.() ?? false,
+  };
+}

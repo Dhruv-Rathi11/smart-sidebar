@@ -42,8 +42,33 @@ export const SettingsSchema = z.object({
   disabledSites: z.array(z.string().max(200)).max(100).default([]),
   timezones: z.array(z.string().max(50)).max(10).default([]),
   accent: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#3b82f6'),
+  focusMin: z.number().default(25),
+  shortMin: z.number().default(5),
+  longMin: z.number().default(15),
+  longEvery: z.number().default(4),
+  autoCycle: z.boolean().default(false),
+  siteRunMode: z.enum(['all', 'whitelist']).default('all'),
+  allowedSites: z.array(z.string().max(200)).max(100).default([]),
+  anonymousTelemetry: z.boolean().default(false),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
+
+export const MetricsPayloadSchema = z.object({
+  version: z.string().max(20),
+  dayBucket: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  bar_expands: z.number().int().min(0).max(100000),
+  widget_usage: z.record(z.number().int().min(0).max(100000)).default({}),
+});
+export type MetricsPayload = z.infer<typeof MetricsPayloadSchema>;
+
+export const FeedbackPayloadSchema = z.object({
+  whatWorked: z.string().max(2000).optional().default(''),
+  whatBroke: z.string().max(2000).optional().default(''),
+  mostUsedWidget: z.string().max(100).optional().default(''),
+  pricingWillingness: z.string().max(100).optional().default(''),
+  email: z.string().email().max(255).optional().or(z.literal('')),
+});
+export type FeedbackPayload = z.infer<typeof FeedbackPayloadSchema>;
 
 export const LicenseActivateReq = z.object({
   key: z.string().regex(LICENSE_KEY_REGEX, { message: 'Invalid license key format' }),
@@ -52,9 +77,15 @@ export const LicenseActivateReq = z.object({
 });
 export type LicenseActivateRequest = z.infer<typeof LicenseActivateReq>;
 
-export const LicenseValidateReq = z.object({
-  token: z.string().min(10, { message: 'Invalid token' }),
-});
+export const LicenseValidateReq = z
+  .object({
+    key: z.string().regex(LICENSE_KEY_REGEX, { message: 'Invalid license key format' }).optional(),
+    instanceId: z.string().uuid({ message: 'instanceId must be a valid UUID' }).optional(),
+    token: z.string().min(10, { message: 'Invalid token' }).optional(),
+  })
+  .refine((data) => (data.key && data.instanceId) || data.token, {
+    message: 'Must provide either (key and instanceId) or token',
+  });
 export type LicenseValidateRequest = z.infer<typeof LicenseValidateReq>;
 
 export const SyncPutReq = z.object({
@@ -66,41 +97,62 @@ export const SyncPutReq = z.object({
 export type SyncPutRequest = z.infer<typeof SyncPutReq>;
 
 export const WaitlistReq = z.object({
-  email: z.string().email({ message: 'Invalid email address' }),
-  source: z.string().max(100).optional(),
+  email: z.string().email({ message: 'Invalid email address' }).max(254, { message: 'Email must be at most 254 characters' }),
+  source: z.string().max(60).optional(),
   turnstileToken: z.string().min(1, { message: 'Turnstile token is required' }),
+  honeypot: z.string().optional(),
 });
 export type WaitlistRequest = z.infer<typeof WaitlistReq>;
 
-export const LicenseDeactivateReq = z.object({
-  token: z.string().min(10, { message: 'Invalid token' }),
-  instanceId: z.string().uuid({ message: 'instanceId must be a valid UUID' }),
-});
+export const LicenseDeactivateReq = z
+  .object({
+    key: z.string().regex(LICENSE_KEY_REGEX, { message: 'Invalid license key format' }).optional(),
+    instanceId: z.string().uuid({ message: 'instanceId must be a valid UUID' }),
+    token: z.string().min(10, { message: 'Invalid token' }).optional(),
+  })
+  .refine((data) => data.key || data.token, {
+    message: 'Must provide either key or token',
+  });
 export type LicenseDeactivateRequest = z.infer<typeof LicenseDeactivateReq>;
 
 export const LemonSqueezyWebhookSchema = z.object({
-  meta: z.object({
-    event_name: z.string(),
-    event_id: z.string().optional(),
-    custom_data: z.record(z.any()).optional(),
-  }),
-  data: z.object({
-    id: z.string(),
-    type: z.string(),
-    attributes: z.object({
-      order_id: z.number().optional(),
-      subscription_id: z.number().optional(),
-      user_email: z.string().email().optional(),
-      status: z.string().optional(),
-      first_order_item: z
+  meta: z
+    .object({
+      event_name: z.string(),
+      event_id: z.string().optional(),
+      custom_data: z.record(z.any()).optional(),
+    })
+    .passthrough(),
+  data: z
+    .object({
+      id: z.union([z.string(), z.number()]).transform(String),
+      type: z.string(),
+      attributes: z
         .object({
-          variant_id: z.number().optional(),
+          order_id: z.union([z.number(), z.string()]).optional(),
+          subscription_id: z.union([z.number(), z.string()]).optional(),
+          user_email: z.string().email().optional(),
+          status: z.string().optional(),
+          variant_id: z.union([z.number(), z.string()]).optional(),
           product_name: z.string().optional(),
+          variant_name: z.string().optional(),
+          renews_at: z.string().nullable().optional(),
+          ends_at: z.string().nullable().optional(),
+          trial_ends_at: z.string().nullable().optional(),
+          first_order_item: z
+            .object({
+              variant_id: z.union([z.number(), z.string()]).optional(),
+              product_name: z.string().optional(),
+              variant_name: z.string().optional(),
+            })
+            .passthrough()
+            .optional(),
         })
-        .optional(),
-    }),
-  }),
+        .passthrough(),
+    })
+    .passthrough(),
 });
+export type LemonSqueezyWebhookPayload = z.infer<typeof LemonSqueezyWebhookSchema>;
 
 // Aliases for compatibility
 export const WaitlistRequestSchema = WaitlistReq;
@@ -110,5 +162,46 @@ export const LicenseDeactivateRequestSchema = LicenseDeactivateReq;
 export const SyncLayoutPutRequestSchema = SyncPutReq;
 export const SettingsSyncSchema = SettingsSchema;
 export const LayoutSyncSchema = LayoutSchema;
+
+export const SyncSectionSchema = z.object({
+  updatedAt: z.number().int().nonnegative(),
+});
+
+export const SyncPayloadSchema = z.object({
+  version: z.number().int().default(1),
+  updatedAt: z.number().int().positive(),
+  layout: z
+    .object({
+      data: LayoutSchema,
+      updatedAt: z.number().int().nonnegative(),
+    })
+    .optional(),
+  settings: z
+    .object({
+      data: SettingsSchema,
+      updatedAt: z.number().int().nonnegative(),
+    })
+    .optional(),
+  counters: z
+    .object({
+      data: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string().default('Counter'),
+          title: z.string().optional(),
+          count: z.number().default(0),
+          lastDoneDay: z.string().optional(),
+          streak: z.number().optional(),
+          targetCount: z.number().optional(),
+          unit: z.string().optional(),
+          history: z.record(z.number()).optional(),
+        })
+      ),
+      updatedAt: z.number().int().nonnegative(),
+    })
+    .optional(),
+});
+export type SyncPayload = z.infer<typeof SyncPayloadSchema>;
+
 
 

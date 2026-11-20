@@ -1,9 +1,10 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { mountBar, toggleBar } from '../src/content/bar';
-import { MediaState } from '@slimbar/shared';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mountBar, toggleBar, toggleDock, getIsDockOpen } from '../src/content/bar';
+import { MediaState, DEFAULT_SETTINGS } from '@slimbar/shared';
+import { setSettings } from '../src/lib/storage';
 
 describe('SlimBar Content Script & Bar Mounting', () => {
   let host: HTMLElement;
@@ -12,7 +13,7 @@ describe('SlimBar Content Script & Bar Mounting', () => {
   let sendMessageMock: ReturnType<typeof vi.fn>;
   let onMessageListeners: ((msg: any) => void)[];
 
-  beforeEach(() => {
+  beforeEach(async () => {
     document.body.innerHTML = '';
     host = document.createElement('div');
     host.id = 'slimbar-root';
@@ -34,6 +35,12 @@ describe('SlimBar Content Script & Bar Mounting', () => {
         getURL: (path: string) => `chrome-extension://mock-id/${path}`,
       },
     };
+
+    await setSettings(DEFAULT_SETTINGS);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('mounts the 44px vertical strip into the Shadow DOM', () => {
@@ -80,8 +87,9 @@ describe('SlimBar Content Script & Bar Mounting', () => {
     expect(css).toContain('--accent');
     expect(css).toContain('--radius');
 
-    // Check media query for light mode
+    // Check media query for light mode and reduced motion
     expect(css).toContain('@media (prefers-color-scheme: light)');
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)');
   });
 
   it('toggles visibility when toggleBar is invoked', () => {
@@ -95,6 +103,72 @@ describe('SlimBar Content Script & Bar Mounting', () => {
 
     toggleBar();
     expect(strip?.classList.contains('hidden')).toBe(false);
+  });
+
+  it('expands dock on mouseenter after 120ms debounce and collapses on mouseleave after 400ms', () => {
+    vi.useFakeTimers();
+    mountBar(container, shadowRoot, host);
+
+    const strip = container.querySelector('.slimbar-strip') as HTMLElement;
+    const dock = container.querySelector('.slimbar-dock') as HTMLElement;
+
+    expect(dock.classList.contains('collapsed')).toBe(true);
+
+    // Trigger mouseenter
+    strip.dispatchEvent(new MouseEvent('mouseenter'));
+
+    // Before 120ms, still collapsed
+    vi.advanceTimersByTime(100);
+    expect(dock.classList.contains('collapsed')).toBe(true);
+
+    // After 120ms, expanded
+    vi.advanceTimersByTime(25);
+    expect(dock.classList.contains('collapsed')).toBe(false);
+
+    // Trigger mouseleave
+    strip.dispatchEvent(new MouseEvent('mouseleave'));
+
+    // Before 400ms, still open
+    vi.advanceTimersByTime(350);
+    expect(dock.classList.contains('collapsed')).toBe(false);
+
+    // After 400ms, collapsed
+    vi.advanceTimersByTime(60);
+    expect(dock.classList.contains('collapsed')).toBe(true);
+  });
+
+  it('collapses dock immediately when clicking outside', () => {
+    mountBar(container, shadowRoot, host);
+    const dock = container.querySelector('.slimbar-dock') as HTMLElement;
+
+    toggleDock(true);
+    expect(dock.classList.contains('collapsed')).toBe(false);
+
+    // Click outside
+    const outsideEl = document.createElement('div');
+    document.body.appendChild(outsideEl);
+    outsideEl.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+
+    expect(dock.classList.contains('collapsed')).toBe(true);
+  });
+
+  it('sets theme via data-theme attribute on host and applies position classes', async () => {
+    await setSettings({ theme: 'light', position: 'top', width: 400 });
+    mountBar(container, shadowRoot, host);
+
+    // Wait for microtask / async settings resolution
+    await vi.waitFor(() => {
+      expect(host.getAttribute('data-theme')).toBe('light');
+      expect(host.classList.contains('pos-top')).toBe(true);
+      expect(host.style.getPropertyValue('--dock-width')).toBe('400px');
+    });
+
+    // Switch to dark and left
+    await setSettings({ theme: 'dark', position: 'left' });
+    await vi.waitFor(() => {
+      expect(host.getAttribute('data-theme')).toBe('dark');
+      expect(host.classList.contains('pos-left')).toBe(true);
+    });
   });
 
   it('sends GET_ACTIVE_MEDIA on mount and displays "Nothing playing" initially', () => {
@@ -128,6 +202,25 @@ describe('SlimBar Content Script & Bar Mounting', () => {
 
     // Simulate background event
     onMessageListeners.forEach((fn) => fn({ type: 'ACTIVE_MEDIA_CHANGED', state: activeTrack }));
+
+    // Collapsed strip elements
+    const thumbImg = shadowRoot.querySelector<HTMLImageElement>('.slimbar-thumb-img');
+    expect(thumbImg).not.toBeNull();
+    expect(thumbImg?.src).toBe('https://example.com/bohemian.jpg');
+    expect(thumbImg?.alt).toBe('');
+
+    const collapsedPlay = shadowRoot.querySelector('#collapsed-play');
+    expect(collapsedPlay).not.toBeNull();
+    expect(collapsedPlay?.getAttribute('aria-label')).toBe('Pause');
+    expect(collapsedPlay?.textContent).toBe('⏸');
+
+    (collapsedPlay as HTMLButtonElement).click();
+    expect(sendMessageMock).toHaveBeenCalledWith({
+      type: 'MEDIA_COMMAND',
+      tabId: 42,
+      cmd: 'toggle',
+      value: undefined,
+    });
 
     // Expanded dock elements
     const artImg = shadowRoot.querySelector<HTMLImageElement>('.sb-art-48');

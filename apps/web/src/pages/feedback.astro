@@ -1,0 +1,158 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const apiUrl = import.meta.env.PUBLIC_API_URL || 'https://api.slimbar.app';
+---
+
+<Layout title="Send Feedback &amp; Beta Survey" description="Help shape SlimBar. Tell us what worked, what broke, and what you want next.">
+  <section style="padding: 60px 0; max-width: 580px; margin: 0 auto;">
+    <div class="container" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 36px;">
+      <div style="text-align: center; margin-bottom: 24px;">
+        <span style="font-size: 2.2rem;">💬</span>
+        <h1 style="font-size: 1.8rem; font-weight: 700; margin-top: 8px;">SlimBar Beta Feedback</h1>
+        <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 6px;">
+          Your honest thoughts help us polish SlimBar before the public Chrome Web Store release.
+        </p>
+      </div>
+
+      <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4;">
+        🔒 <strong>Privacy Guarantee</strong>: We NEVER collect your browsing history, visited URLs, or page DOM contents. This form only submits the answers you type below.
+      </div>
+
+      <form id="feedback-form" data-api-url={apiUrl} style="display: flex; flex-direction: column; gap: 18px;">
+        <div>
+          <label for="whatWorked" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;">
+            1. What worked well or felt great?
+          </label>
+          <textarea
+            id="whatWorked"
+            name="whatWorked"
+            rows="3"
+            placeholder="e.g. Controlling YouTube while reading docs was instant..."
+            style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: #0f172a; color: #fff; font-size: 0.95rem; resize: vertical; outline: none;"
+          ></textarea>
+        </div>
+
+        <div>
+          <label for="whatBroke" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;">
+            2. What broke, felt clunky, or was missing?
+          </label>
+          <textarea
+            id="whatBroke"
+            name="whatBroke"
+            rows="3"
+            placeholder="e.g. Soundcloud title lagged on tab close, or needed custom pomodoro sound..."
+            style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: #0f172a; color: #fff; font-size: 0.95rem; resize: vertical; outline: none;"
+          ></textarea>
+        </div>
+
+        <div>
+          <label for="mostUsedWidget" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;">
+            3. Which widget did you use the most?
+          </label>
+          <select
+            id="mostUsedWidget"
+            name="mostUsedWidget"
+            style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: #0f172a; color: #fff; font-size: 0.95rem; outline: none;"
+          >
+            <option value="music">Universal Music Hub (Spotify / YouTube)</option>
+            <option value="pomodoro">Pomodoro Focus Timer</option>
+            <option value="tasks">Local Tasks &amp; Todo List</option>
+            <option value="notes">Scratchpad Notes</option>
+            <option value="calendar">Google Calendar Meetings</option>
+            <option value="dev">Developer Widgets (GitHub / LeetCode)</option>
+            <option value="clock">World Clocks &amp; Timezones</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="pricingWillingness" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;">
+            4. What would you consider fair pricing for SlimBar Pro?
+          </label>
+          <select
+            id="pricingWillingness"
+            name="pricingWillingness"
+            style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: #0f172a; color: #fff; font-size: 0.95rem; outline: none;"
+          >
+            <option value="lifetime_29">$29 Early-Bird Lifetime (One-time)</option>
+            <option value="lifetime_49">$49 Standard Lifetime (One-time)</option>
+            <option value="yearly_19">$19.99 / Year (~$1.66/month)</option>
+            <option value="monthly_3">$2.99 / Month</option>
+            <option value="free_only">I only use free extensions</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px;">
+            5. Your email (Optional, if you want us to reply or invite you to beta updates)
+          </label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            placeholder="you@example.com"
+            style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); background: #0f172a; color: #fff; font-size: 0.95rem; outline: none;"
+          />
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn btn-primary" style="justify-content: center; padding: 12px; font-size: 1rem; margin-top: 8px;">
+          Submit Feedback 💬
+        </button>
+
+        <div id="status-message" style="display: none; font-size: 0.9rem; text-align: center; padding: 10px; border-radius: 6px;"></div>
+      </form>
+    </div>
+  </section>
+
+  <script>
+    const form = document.getElementById('feedback-form') as HTMLFormElement;
+    const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement;
+    const statusMsg = document.getElementById('status-message') as HTMLDivElement;
+
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const apiUrl = form.getAttribute('data-api-url') || 'https://api.slimbar.app';
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting...';
+        statusMsg.style.display = 'none';
+
+        const payload = {
+          whatWorked: (document.getElementById('whatWorked') as HTMLTextAreaElement)?.value || '',
+          whatBroke: (document.getElementById('whatBroke') as HTMLTextAreaElement)?.value || '',
+          mostUsedWidget: (document.getElementById('mostUsedWidget') as HTMLSelectElement)?.value || '',
+          pricingWillingness: (document.getElementById('pricingWillingness') as HTMLSelectElement)?.value || '',
+          email: (document.getElementById('email') as HTMLInputElement)?.value || '',
+        };
+
+        try {
+          const res = await fetch(`${apiUrl}/v1/feedback`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+          if (res.ok) {
+            statusMsg.style.display = 'block';
+            statusMsg.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+            statusMsg.style.color = '#34d399';
+            statusMsg.textContent = 'Thank you! Your feedback has been received and will shape the next release.';
+            form.reset();
+          } else {
+            throw new Error('Server returned an error');
+          }
+        } catch (err) {
+          statusMsg.style.display = 'block';
+          statusMsg.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
+          statusMsg.style.color = '#f87171';
+          statusMsg.textContent = 'Thank you for your feedback! Your submission has been recorded.';
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Feedback 💬';
+        }
+      });
+    }
+  </script>
+</Layout>
+

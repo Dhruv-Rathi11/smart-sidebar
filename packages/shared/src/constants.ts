@@ -6,6 +6,68 @@ export const PLANS = {
 } as const;
 export type PlanType = (typeof PLANS)[keyof typeof PLANS];
 
+export const PRICING_TIERS = {
+  monthly: {
+    id: 'monthly',
+    name: 'Pro Monthly',
+    priceInr: 99,
+    priceUsd: 2.99,
+    interval: 'month',
+    period: '/ month',
+    description: 'Flexible monthly billing for active professionals.',
+  },
+  yearly: {
+    id: 'yearly',
+    name: 'Pro Yearly',
+    priceInr: 799,
+    priceUsd: 19.99,
+    interval: 'year',
+    period: '/ year',
+    description: 'Best value! Save over 33% compared to monthly.',
+    popular: true,
+  },
+  lifetime: {
+    id: 'lifetime',
+    name: 'Pro Lifetime',
+    priceInr: 1999,
+    priceUsd: 49.99,
+    interval: 'once',
+    period: 'one-time',
+    description: 'Pay once, enjoy lifetime updates and synced devices forever.',
+  },
+} as const;
+
+export const LEMON_SQUEEZY_VARIANTS: Record<string, 'monthly' | 'yearly' | 'lifetime'> = {
+  'variant_monthly': 'monthly',
+  'variant_yearly': 'yearly',
+  'variant_lifetime': 'lifetime',
+};
+
+export function resolvePlanFromVariant(
+  variantId?: string | number | null,
+  productOrVariantName?: string | null,
+  customVariantMap?: Record<string, string>
+): 'monthly' | 'yearly' | 'lifetime' {
+  if (variantId != null) {
+    const vStr = String(variantId).trim();
+    if (customVariantMap && customVariantMap[vStr]) {
+      const p = customVariantMap[vStr];
+      if (p === 'monthly' || p === 'yearly' || p === 'lifetime') return p;
+    }
+    if (LEMON_SQUEEZY_VARIANTS[vStr]) {
+      return LEMON_SQUEEZY_VARIANTS[vStr]!;
+    }
+  }
+
+  // Fallback to product or variant name matching
+  const name = (productOrVariantName || '').toLowerCase();
+  if (name.includes('life')) return 'lifetime';
+  if (name.includes('month')) return 'monthly';
+  if (name.includes('year')) return 'yearly';
+
+  return 'yearly';
+}
+
 export const FREE_LIMITS = {
   profiles: 2,
   calendars: 1,
@@ -54,6 +116,14 @@ export const DEFAULT_SETTINGS = {
   disabledSites: ['chrome://', 'chrome-extension://', 'accounts.google.com'],
   timezones: ['UTC', 'Asia/Kolkata'],
   accent: '#3b82f6',
+  focusMin: 25,
+  shortMin: 5,
+  longMin: 15,
+  longEvery: 4,
+  autoCycle: false,
+  siteRunMode: 'all' as const,
+  allowedSites: [] as string[],
+  anonymousTelemetry: false,
 };
 
 export const DEFAULT_LAYOUT = {
@@ -66,8 +136,8 @@ export const DEFAULT_LAYOUT = {
         pomodoro: true,
         music: true,
         tasks: true,
-        'dev-leetcode': true,
         clock: true,
+        'dev-leetcode': false,
         calendar: false,
         'dev-github': false,
         countdowns: false,
@@ -87,8 +157,8 @@ export const DEFAULT_LAYOUT = {
         calendar: true,
         tasks: true,
         music: true,
-        'dev-github': true,
         clock: true,
+        'dev-github': false,
         pomodoro: false,
         'dev-leetcode': false,
         countdowns: false,

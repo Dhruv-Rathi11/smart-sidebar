@@ -142,4 +142,116 @@ describe('Media Detection in Current Tab', () => {
     executeCommand('pause');
     expect(video.pause).toHaveBeenCalled();
   });
+
+  it('queries tabId via WHO_AM_I and executes command when tabId matches', async () => {
+    let runtimeListener: ((msg: any, sender: any, sendResponse: any) => void) | null = null;
+    (globalThis as any).chrome.runtime.onMessage.addListener = vi.fn((fn) => {
+      runtimeListener = fn;
+    });
+
+    // Mock WHO_AM_I response with tabId 101
+    sendMessageMock.mockImplementation((msg: any, cb?: (res: any) => void) => {
+      if (msg.type === 'WHO_AM_I') {
+        cb?.(101);
+        return Promise.resolve(101);
+      }
+      return Promise.resolve({ success: true });
+    });
+
+    const video = document.createElement('video');
+    video.play = vi.fn().mockResolvedValue(undefined);
+    video.pause = vi.fn();
+    video.volume = 0.5;
+    Object.defineProperty(video, 'paused', { value: true, writable: true });
+    document.body.appendChild(video);
+
+    initMediaDetection();
+
+    expect(sendMessageMock).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'WHO_AM_I' }),
+      expect.any(Function)
+    );
+
+    expect(runtimeListener).not.toBeNull();
+
+    // 1. Send MEDIA_COMMAND with mismatched tabId (999) -> should be ignored
+    runtimeListener!({ type: 'MEDIA_COMMAND', tabId: 999, cmd: 'play' }, {}, vi.fn());
+    expect(video.play).not.toHaveBeenCalled();
+
+    // 2. Send MEDIA_COMMAND with matching tabId (101) -> should execute
+    runtimeListener!({ type: 'MEDIA_COMMAND', tabId: 101, cmd: 'play' }, {}, vi.fn());
+    expect(video.play).toHaveBeenCalled();
+  });
+
+  it('uses adapter.toggle first when present in executeCommand', () => {
+    // Mock location to open.spotify.com
+    const originalLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      value: new URL('https://open.spotify.com/track/xyz'),
+      writable: true,
+      configurable: true,
+    });
+
+    try {
+      const toggleBtn = document.createElement('button');
+      toggleBtn.setAttribute('data-testid', 'control-button-playpause');
+      const clickSpy = vi.fn();
+      toggleBtn.addEventListener('click', clickSpy);
+      document.body.appendChild(toggleBtn);
+
+      const audio = document.createElement('audio');
+      audio.play = vi.fn().mockResolvedValue(undefined);
+      audio.pause = vi.fn();
+      Object.defineProperty(audio, 'paused', { value: true, writable: true });
+      document.body.appendChild(audio);
+
+      executeCommand('toggle');
+
+      // Adapter toggle should be clicked first
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      // Audio element play should not be directly triggered because adapter.toggle handled it
+      expect(audio.play).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'location', {
+        value: originalLocation,
+        writable: true,
+        configurable: true,
+      });
+    }
+  });
+
+  it('delegates next and prev commands to the active adapter', () => {
+    const originalLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      value: new URL('https://www.youtube.com/watch?v=playlist_vid'),
+      writable: true,
+      configurable: true,
+    });
+
+    try {
+      const nextBtn = document.createElement('button');
+      nextBtn.className = 'ytp-next-button';
+      const nextSpy = vi.fn();
+      nextBtn.addEventListener('click', nextSpy);
+      document.body.appendChild(nextBtn);
+
+      const prevBtn = document.createElement('button');
+      prevBtn.className = 'ytp-prev-button';
+      const prevSpy = vi.fn();
+      prevBtn.addEventListener('click', prevSpy);
+      document.body.appendChild(prevBtn);
+
+      executeCommand('next');
+      expect(nextSpy).toHaveBeenCalledTimes(1);
+
+      executeCommand('prev');
+      expect(prevSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, 'location', {
+        value: originalLocation,
+        writable: true,
+        configurable: true,
+      });
+    }
+  });
 });

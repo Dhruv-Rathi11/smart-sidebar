@@ -15,10 +15,11 @@ describe('Layout Engine', () => {
     expect(active).toContain('pomodoro');
     expect(active).toContain('music');
     expect(active).toContain('tasks');
-    expect(active).toContain('dev-leetcode');
     expect(active).toContain('clock');
-    // Calendar is disabled by default in study profile
+    // Dev widgets and calendar are disabled by default
+    expect(active).not.toContain('dev-leetcode');
     expect(active).not.toContain('calendar');
+    expect(active).not.toContain('dev-github');
   });
 
   it('reorders widgets within the profile layout', () => {

@@ -10,6 +10,14 @@ export interface SettingsSync {
   disabledSites: string[];
   timezones: string[];
   accent: string;
+  focusMin: number;
+  shortMin: number;
+  longMin: number;
+  longEvery: number;
+  autoCycle: boolean;
+  siteRunMode?: 'all' | 'whitelist';
+  allowedSites?: string[];
+  anonymousTelemetry?: boolean;
 }
 
 export interface ProfileLayout {
@@ -45,8 +53,11 @@ export interface PomodoroState {
 
 export interface CustomCounter {
   id: string;
-  title: string;
+  name: string;
+  title?: string;
   count: number;
+  lastDoneDay?: string;
+  streak?: number;
   targetCount?: number;
   unit?: string;
   history?: Record<string, number>;
@@ -54,7 +65,8 @@ export interface CustomCounter {
 
 export interface CountdownItem {
   id: string;
-  title: string;
+  label: string;
+  title?: string;
   targetDate: string; // ISO date string
   color?: string;
 }
@@ -64,8 +76,11 @@ export interface CalendarEvent {
   title: string;
   start: string; // ISO string
   end: string;   // ISO string
-  link?: string;
+  allDay?: boolean;
   isAllDay?: boolean;
+  htmlLink?: string;
+  link?: string;
+  location?: string;
 }
 
 export interface CalendarCache {
@@ -81,6 +96,31 @@ export interface LicenseLocal {
   instanceId: string;
 }
 
+export interface GitHubCache {
+  username: string;
+  currentStreak: number;
+  longestStreak: number;
+  totalContributions: number;
+  fetchedAt: number;
+  token?: string;
+  rateLimitReset?: number;
+}
+
+export interface LeetCodeState {
+  username: string;
+  mode: 'manual' | 'experimental';
+  dailyTarget: number;
+  solvedToday: number;
+  totalSolved: number;
+  easySolved: number;
+  mediumSolved: number;
+  hardSolved: number;
+  streak: number;
+  lastDoneDay?: string;
+  dayKey?: string;
+  fetchedAt: number;
+}
+
 export interface ExtensionLocalStorage {
   tasks: TaskItem[];
   notes: string;
@@ -89,5 +129,7 @@ export interface ExtensionLocalStorage {
   countdowns: CountdownItem[];
   calendarCache: CalendarCache;
   license: LicenseLocal;
+  githubCache?: GitHubCache;
+  leetcode?: LeetCodeState;
 }
 

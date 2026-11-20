@@ -1,5 +1,23 @@
-import { ComponentChildren, ComponentType } from 'preact';
-import { WidgetId, WidgetSize } from '@slimbar/shared';
+import type { WidgetSize } from '@slimbar/shared';
+import type * as preact from 'preact';
+
+export interface WidgetDef {
+  id: string;
+  name: string;
+  icon: string;
+  defaultEnabled: boolean;
+  sizes: WidgetSize[];
+  Component: (p: { size: WidgetSize }) => preact.JSX.Element;
+  settingsSchema?: Record<
+    string,
+    {
+      type: 'string' | 'number' | 'list';
+      label: string;
+      default: unknown;
+    }
+  >;
+  proOnly?: boolean;
+}
 
 export interface WidgetProps {
   size: WidgetSize;
@@ -8,9 +26,8 @@ export interface WidgetProps {
 }
 
 export interface WidgetRegistryEntry {
-  id: WidgetId;
+  id: string;
   name: string;
   icon: string;
-  component: ComponentType<WidgetProps>;
+  component: preact.ComponentType<WidgetProps>;
 }
-

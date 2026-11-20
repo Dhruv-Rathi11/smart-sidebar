@@ -1,104 +1,52 @@
-import { MediaTrack } from '@slimbar/shared';
-import { MediaAdapter } from './base';
+import { Adapter } from './types';
+import { clickFirst } from './clickFirst';
 
-export class YouTubeAdapter implements MediaAdapter {
-  name = 'youtube';
+// Verified: 2026-11-13
+export const youtubeAdapter: Adapter = {
+  id: 'youtube',
 
-  isSupported(url: string): boolean {
-    return url.includes('youtube.com') && !url.includes('music.youtube.com');
-  }
-
-  getMediaElement(): HTMLMediaElement | null {
-    return document.querySelector<HTMLVideoElement>('video.html5-main-video') ||
-           document.querySelector<HTMLMediaElement>('video');
-  }
-
-  getMetadata(): MediaTrack | null {
-    const video = this.getMediaElement();
-    if (!video) return null;
-
-    const titleEl = document.querySelector('h1.ytd-watch-metadata yt-formatted-string, #title h1');
-    const artistEl = document.querySelector('#channel-name a, #owner-name a, #upload-info #channel-name');
-
-    const cleanTitle = titleEl?.textContent?.trim() || document.title.replace(' - YouTube', '').trim() || 'YouTube Video';
-    const cleanArtist = artistEl?.textContent?.trim() || 'YouTube';
-
-    return {
-      title: cleanTitle,
-      artist: cleanArtist,
-      duration: video.duration || 0,
-      currentTime: video.currentTime || 0,
-      isPlaying: !video.paused && !video.ended,
-      volume: video.volume,
-      muted: video.muted,
-    };
-  }
-
-  play(): boolean {
-    const video = this.getMediaElement();
-    if (video && video.paused) {
-      video.play().catch(() => {});
-      return true;
-    }
-    return false;
-  }
-
-  pause(): boolean {
-    const video = this.getMediaElement();
-    if (video && !video.paused) {
-      video.pause();
-      return true;
-    }
-    return false;
-  }
-
-  togglePlay(): boolean {
-    const video = this.getMediaElement();
-    if (!video) return false;
-    if (video.paused) {
-      video.play().catch(() => {});
-    } else {
-      video.pause();
-    }
-    return true;
-  }
+  match(url: URL): boolean {
+    const host = url.hostname.toLowerCase();
+    return (host === 'www.youtube.com' || host === 'youtube.com' || host === 'm.youtube.com') &&
+           !host.includes('music.youtube.com');
+  },
 
   next(): boolean {
-    const nextBtn = document.querySelector<HTMLButtonElement>('.ytp-next-button');
-    if (nextBtn) {
-      nextBtn.click();
+    return clickFirst([
+      '.ytp-next-button',
+      'button.ytp-next-button',
+      'a.ytp-next-button',
+      '[aria-label*="Next"]',
+    ]);
+  },
+
+  prev(): boolean {
+    const clicked = clickFirst([
+      '.ytp-prev-button',
+      'button.ytp-prev-button',
+      'a.ytp-prev-button',
+      '[aria-label*="Previous"]',
+    ]);
+
+    if (clicked) {
       return true;
     }
-    return false;
-  }
 
-  previous(): boolean {
-    const video = this.getMediaElement();
-    if (video && video.currentTime > 4) {
+    // Fallback: else video.currentTime = 0
+    const video = document.querySelector<HTMLVideoElement>('video.html5-main-video') ||
+                  document.querySelector<HTMLVideoElement>('video');
+    if (video) {
       video.currentTime = 0;
       return true;
     }
-    window.history.back();
-    return true;
-  }
 
-  setVolume(volume: number): boolean {
-    const video = this.getMediaElement();
-    if (video) {
-      video.volume = Math.max(0, Math.min(1, volume));
-      video.muted = false;
-      return true;
-    }
     return false;
-  }
+  },
 
-  seek(time: number): boolean {
-    const video = this.getMediaElement();
-    if (video) {
-      video.currentTime = Math.max(0, Math.min(video.duration || 0, time));
-      return true;
-    }
-    return false;
-  }
-}
-
+  toggle(): boolean {
+    return clickFirst([
+      '.ytp-play-button',
+      'button.ytp-play-button',
+    ]);
+  },
+};

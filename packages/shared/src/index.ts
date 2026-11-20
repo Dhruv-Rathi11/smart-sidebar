@@ -15,6 +15,8 @@ export {
   LicenseLocalSchema,
   CustomCounterSchema,
   CountdownItemSchema,
+  GitHubCacheSchema,
+  LeetCodeStateSchema,
 } from './schemas/storage';
 
 export type {
@@ -29,6 +31,8 @@ export type {
   CalendarEvent,
   CalendarCache,
   LicenseLocal,
+  GitHubCache,
+  LeetCodeState,
   ExtensionLocalStorage,
 } from './types/storage';
 
