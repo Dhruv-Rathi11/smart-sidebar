@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "SlimBar",
   "version": "0.1.0",
-  "identifier": "app.slimbar.desktop",
+  "identifier": "com.slimbar.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:5173",
@@ -13,23 +13,42 @@
     "windows": [
       {
         "title": "SlimBar",
-        "label": "main",
+        "label": "bar",
         "width": 380,
-        "height": 80,
+        "height": 72,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "resizable": false,
-        "visible": true,
-        "shadow": false
+        "shadow": false,
+        "visible": false,
+        "focus": false
+      },
+      {
+        "title": "SlimBar Settings",
+        "label": "settings",
+        "width": 640,
+        "height": 520,
+        "decorations": true,
+        "transparent": false,
+        "alwaysOnTop": false,
+        "skipTaskbar": false,
+        "resizable": true,
+        "visible": false
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://api.github.com https://accounts.google.com https://www.googleapis.com https://*.cloudflareworkers.com;"
     }
   },
   "plugins": {
-    "global-shortcut": {}
+    "global-shortcut": {},
+    "notification": {},
+    "autostart": {},
+    "updater": {},
+    "http": {},
+    "opener": {},
+    "log": {}
   }
 }

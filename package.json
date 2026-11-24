@@ -8,6 +8,7 @@
     "dev:ext": "pnpm --filter @slimbar/extension dev",
     "dev:api": "pnpm --filter @slimbar/api dev",
     "dev:web": "pnpm --filter @slimbar/web dev",
+    "dev:desktop": "pnpm --filter @slimbar/desktop tauri dev",
     "build": "pnpm -r build",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",

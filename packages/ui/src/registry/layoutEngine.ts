@@ -294,8 +294,8 @@ export function importLayoutFromJson(jsonStr: string): LayoutSync | null {
   }
 
   // 1. Strict 100KB limit enforcement
-  const byteLength = typeof Buffer !== 'undefined'
-    ? Buffer.byteLength(jsonStr, 'utf8')
+  const byteLength = typeof TextEncoder !== 'undefined'
+    ? new TextEncoder().encode(jsonStr).length
     : new Blob([jsonStr]).size;
 
   if (byteLength > MAX_LAYOUT_JSON_BYTES) {

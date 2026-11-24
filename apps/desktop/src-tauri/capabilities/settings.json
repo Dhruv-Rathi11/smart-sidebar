@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "settings",
+  "description": "Permissions for SlimBar settings window",
+  "windows": ["settings"],
+  "permissions": [
+    "core:default",
+    "autostart:default",
+    "updater:default",
+    "opener:default",
+    "log:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://api.github.com/*" },
+        { "url": "https://accounts.google.com/*" },
+        { "url": "https://www.googleapis.com/*" },
+        { "url": "https://*.cloudflareworkers.com/*" }
+      ]
+    }
+  ]
+}

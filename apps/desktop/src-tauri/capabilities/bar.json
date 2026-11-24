@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "bar",
+  "description": "Least-privilege permissions for SlimBar floating bar window",
+  "windows": ["bar"],
+  "permissions": [
+    "core:default",
+    "global-shortcut:allow-is-registered",
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister",
+    "notification:allow-notify",
+    "opener:default",
+    "log:default"
+  ]
+}

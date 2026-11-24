@@ -1,48 +1,55 @@
-import { useState, useEffect } from 'preact/hooks';
-import { ClockWidget } from './components/ClockWidget';
-import { MusicWidget } from './components/MusicWidget';
-import {
-  MediaPayload,
-  fetchCurrentMedia,
-  onMediaUpdate,
-  onVisibilityChange,
-} from './lib/tauri';
+import { useState, useEffect, useMemo } from 'preact/hooks';
+import { PlatformProvider, ClockWidget, MusicWidget, PomodoroWidget } from '@slimbar/ui';
+import { listen } from '@tauri-apps/api/event';
+import { invoke } from '@tauri-apps/api/core';
+import { createDesktopPorts } from './platform';
 import './App.css';
 
+interface BarStatePayload {
+  state: 'visible' | 'hidden' | 'leaving';
+}
+
 export function App() {
-  const [visible, setVisible] = useState<boolean>(true);
-  const [media, setMedia] = useState<MediaPayload>({
-    title: 'Nothing playing',
-    artist: '',
-    artwork: null,
-    isPlaying: false,
-    hasSession: false,
-  });
+  const ports = useMemo(() => createDesktopPorts(), []);
+  const [barState, setBarState] = useState<'visible' | 'hidden' | 'leaving'>('hidden');
 
   useEffect(() => {
-    // 1. Initial media state
-    fetchCurrentMedia().then(setMedia);
-
-    // 2. Listen for media events
-    const unlistenMedia = onMediaUpdate((updated) => {
-      setMedia(updated);
+    // 1. Listen for Rust hot-edge state machine transitions
+    let unlistenState: (() => void) | null = null;
+    listen<BarStatePayload>('bar://state', (event) => {
+      setBarState(event.payload.state);
+    }).then((unsub) => {
+      unlistenState = unsub;
     });
 
-    // 3. Listen for hot-edge / shortcut visibility events
-    const unlistenVis = onVisibilityChange((newVisibility) => {
-      setVisible(newVisibility);
-    });
+    // 2. Dev mode inspection shortcut: F8 or Ctrl+Shift+B forces bar visibility
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F8' || (e.ctrlKey && e.shiftKey && e.key === 'B')) {
+        invoke('force_show_bar').catch(() => {});
+        setBarState('visible');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      unlistenMedia.then((f) => f());
-      unlistenVis.then((f) => f());
+      if (unlistenState) unlistenState();
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
+  const isVisible = barState === 'visible' || barState === 'leaving';
+
   return (
-    <div className={`slimbar-window ${visible ? 'visible' : 'hidden'}`}>
-      <ClockWidget />
-      <MusicWidget media={media} />
-    </div>
+    <PlatformProvider platform={ports}>
+      <div
+        className={`slimbar-window ${isVisible ? 'visible' : 'hidden'} ${
+          barState === 'leaving' ? 'leaving' : ''
+        }`}
+      >
+        <ClockWidget size="compact" />
+        <MusicWidget size="compact" />
+        <PomodoroWidget size="compact" />
+      </div>
+    </PlatformProvider>
   );
 }
