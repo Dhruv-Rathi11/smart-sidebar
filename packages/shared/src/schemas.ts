@@ -36,10 +36,27 @@ export type Layout = z.infer<typeof LayoutSchema>;
 
 export const SettingsSchema = z.object({
   theme: z.enum(['dark', 'light', 'system']).default('system'),
-  position: z.enum(['right', 'left', 'top']).default('right'),
-  width: z.number().min(280).max(500).default(340),
-  autoHide: z.boolean().default(false),
-  disabledSites: z.array(z.string().max(200)).max(100).default([]),
+  edge: z.enum(['top', 'left', 'right']).default('top'),
+  panelWidth: z.number().min(320).max(360).default(340),
+  suppressWhenFullscreen: z.boolean().default(true),
+  pauseHotEdge: z.boolean().default(false),
+  pauseHotEdgeUntil: z.number().nullable().optional().default(null),
+  triggerWidthPx: z.number().default(400),
+  dwellMs: z.number().default(200),
+  hideDelayMs: z.number().default(400),
+  animationMs: z.number().default(180),
+  startAtLogin: z.boolean().default(false),
+  reduceMotionOverride: z.boolean().default(false),
+  soundEnabled: z.boolean().default(true),
+  shortcuts: z
+    .record(z.string())
+    .default({
+      'toggle-bar': 'Alt+S',
+      'pomodoro-toggle': 'Alt+P',
+      'play-pause': 'MediaPlayPause',
+      'next': 'MediaTrackNext',
+      'prev': 'MediaTrackPrevious',
+    }),
   timezones: z.array(z.string().max(50)).max(10).default([]),
   accent: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#3b82f6'),
   focusMin: z.number().default(25),
@@ -50,8 +67,47 @@ export const SettingsSchema = z.object({
   siteRunMode: z.enum(['all', 'whitelist']).default('all'),
   allowedSites: z.array(z.string().max(200)).max(100).default([]),
   anonymousTelemetry: z.boolean().default(false),
+  // Legacy fields kept for extension compatibility and migration
+  position: z.enum(['right', 'left', 'top']).default('top'),
+  width: z.number().min(280).max(500).default(340),
+  autoHide: z.boolean().default(false),
+  disabledSites: z.array(z.string().max(200)).max(100).default([]),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
+
+/**
+ * Pure migration function to upgrade older extension settings schemas to desktop schema.
+ */
+export function migrateSettings(raw: unknown): Settings {
+  if (!raw || typeof raw !== 'object') {
+    return SettingsSchema.parse({});
+  }
+  const copy: Record<string, any> = { ...(raw as Record<string, any>) };
+
+  // 1. position -> edge
+  if (!copy.edge && copy.position) {
+    if (copy.position === 'left' || copy.position === 'right' || copy.position === 'top') {
+      copy.edge = copy.position;
+    } else {
+      copy.edge = 'top';
+    }
+  }
+
+  // 2. width -> panelWidth
+  if (copy.panelWidth === undefined && copy.width !== undefined) {
+    const num = Number(copy.width);
+    if (Number.isFinite(num)) {
+      copy.panelWidth = Math.min(360, Math.max(320, num));
+    }
+  }
+
+  // 3. disabledSites -> suppressWhenFullscreen
+  if (copy.suppressWhenFullscreen === undefined) {
+    copy.suppressWhenFullscreen = true;
+  }
+
+  return SettingsSchema.parse(copy);
+}
 
 export const MetricsPayloadSchema = z.object({
   version: z.string().max(20),

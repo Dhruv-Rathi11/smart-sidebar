@@ -110,10 +110,25 @@ export const SESSION_KEYS = {
 
 export const DEFAULT_SETTINGS = {
   theme: 'system' as const,
-  position: 'right' as const,
-  width: 340,
-  autoHide: false,
-  disabledSites: ['chrome://', 'chrome-extension://', 'accounts.google.com'],
+  edge: 'top' as const,
+  panelWidth: 340,
+  suppressWhenFullscreen: true,
+  pauseHotEdge: false,
+  pauseHotEdgeUntil: null,
+  triggerWidthPx: 400,
+  dwellMs: 200,
+  hideDelayMs: 400,
+  animationMs: 180,
+  startAtLogin: false,
+  reduceMotionOverride: false,
+  soundEnabled: true,
+  shortcuts: {
+    'toggle-bar': 'Alt+S',
+    'pomodoro-toggle': 'Alt+P',
+    'play-pause': 'MediaPlayPause',
+    'next': 'MediaTrackNext',
+    'prev': 'MediaTrackPrevious',
+  },
   timezones: ['UTC', 'Asia/Kolkata'],
   accent: '#3b82f6',
   focusMin: 25,
@@ -124,6 +139,11 @@ export const DEFAULT_SETTINGS = {
   siteRunMode: 'all' as const,
   allowedSites: [] as string[],
   anonymousTelemetry: false,
+  // Backward compatibility fields
+  position: 'right' as const,
+  width: 340,
+  autoHide: false,
+  disabledSites: ['chrome://', 'chrome-extension://', 'accounts.google.com'],
 };
 
 export const DEFAULT_LAYOUT = {

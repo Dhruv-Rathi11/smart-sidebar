@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   LayoutSchema,
   SettingsSchema,
+  migrateSettings,
   LicenseActivateReq,
   LicenseValidateReq,
   SyncPutReq,
@@ -71,14 +72,23 @@ describe('Shared Zod Schemas Validation', () => {
     });
   });
 
-  describe('SettingsSchema', () => {
-    it('accepts valid settings', () => {
+  describe('SettingsSchema and migrateSettings', () => {
+    it('accepts valid desktop settings', () => {
       const valid = {
         theme: 'dark',
-        position: 'left',
-        width: 360,
-        autoHide: true,
-        disabledSites: ['https://example.com'],
+        edge: 'top',
+        panelWidth: 340,
+        suppressWhenFullscreen: true,
+        triggerWidthPx: 400,
+        dwellMs: 200,
+        hideDelayMs: 400,
+        animationMs: 180,
+        startAtLogin: false,
+        reduceMotionOverride: false,
+        soundEnabled: true,
+        shortcuts: {
+          'toggle-bar': 'Alt+S',
+        },
         timezones: ['UTC', 'Asia/Kolkata'],
         accent: '#3b82f6',
       };
@@ -92,9 +102,31 @@ describe('Shared Zod Schemas Validation', () => {
       expect(SettingsSchema.safeParse(invalid).success).toBe(false);
     });
 
-    it('rejects out-of-range width', () => {
-      expect(SettingsSchema.safeParse({ width: 150 }).success).toBe(false);
-      expect(SettingsSchema.safeParse({ width: 800 }).success).toBe(false);
+    it('rejects out-of-range panelWidth', () => {
+      expect(SettingsSchema.safeParse({ panelWidth: 200 }).success).toBe(false);
+      expect(SettingsSchema.safeParse({ panelWidth: 500 }).success).toBe(false);
+    });
+
+    it('migrates legacy extension settings correctly', () => {
+      const legacy = {
+        theme: 'dark',
+        position: 'left',
+        width: 300, // below 320, should clamp to 320
+        autoHide: true,
+        disabledSites: ['https://example.com'],
+        timezones: ['UTC'],
+        accent: '#10b981',
+      };
+
+      const migrated = migrateSettings(legacy);
+      expect(migrated.edge).toBe('left');
+      expect(migrated.panelWidth).toBe(320);
+      expect(migrated.suppressWhenFullscreen).toBe(true);
+      expect(migrated.theme).toBe('dark');
+      expect(migrated.accent).toBe('#10b981');
+      expect(migrated.soundEnabled).toBe(true);
+      expect(migrated.triggerWidthPx).toBe(400);
+      expect(migrated.dwellMs).toBe(200);
     });
   });
 

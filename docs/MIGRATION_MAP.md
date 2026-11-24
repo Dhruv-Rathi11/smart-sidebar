@@ -244,19 +244,23 @@ where **Decision** is one of `[REUSE / ADAPT / REPLACE / REMOVE / NEW]`.
 
 | Item | Location | Decision | Notes |
 |---|---|---|---|
-| General: Bar Position | `src/entrypoints/options/main.tsx` | ADAPT | Left, Right, Top, Bottom. Desktop translates to screen edge docking coordinates. |
-| General: Theme Selection | `src/entrypoints/options/main.tsx` | REUSE | Light, Dark, System Auto. Reuses CSS variables from `packages/ui/src/styles/theme.css`. |
-| General: Dwell Trigger | `src/entrypoints/options/main.tsx` | ADAPT | Dwell time (ms) and edge sensitivity. Desktop controls Win32 `HotEdgeController` thresholds. |
-| General: Keyboard Shortcut | `src/entrypoints/options/main.tsx` | ADAPT | Extension links to `chrome://extensions/shortcuts`. Desktop implements in-app shortcut recorder. |
-| General: Sound Effects | `src/entrypoints/options/main.tsx` | REUSE | Toggle chime audio on pomodoro finish. Shared setting in `SettingsSync`. |
-| Widgets: Toggle & Reorder | `src/entrypoints/options/main.tsx` | REUSE | Enable/disable widgets, drag reordering, size selection. Shared component from `packages/ui`. |
-| Integrations: Google Calendar | `src/entrypoints/options/main.tsx` | ADAPT | Connect/Disconnect button. Extension uses `chrome.identity`; desktop triggers loopback OAuth. |
-| Integrations: GitHub PAT | `src/entrypoints/options/main.tsx` | ADAPT | Personal Access Token input. Extension saves in storage; desktop uses Windows Credential Vault. |
-| Integrations: LeetCode Username | `src/entrypoints/options/main.tsx` | REUSE | Username input field. Stored in shared settings schema. |
-| Pro: License Activation | `src/entrypoints/options/main.tsx` | REUSE | License key entry modal and status badge. Reusable modal component from `packages/ui`. |
-| Cloud Sync: E2EE | `src/entrypoints/options/main.tsx` | ADAPT | Passphrase setup and manual sync button. Shared crypto logic with native background sync. |
-| Privacy & Metrics | `src/entrypoints/options/main.tsx` | REUSE | Opt-in anonymous metrics toggle. Stored in shared settings schema. |
-| Danger Zone: Reset Data | `src/entrypoints/options/main.tsx` | ADAPT | Clear all local data. Extension clears Chrome storage; desktop purges local JSON files. |
+| General: Bar Position | `src/entrypoints/options/main.tsx` | [DONE] | Section 2: Bar Behavior. Top, Left, Right edge docking coordinates with live repositioning. |
+| General: Theme Selection | `src/entrypoints/options/main.tsx` | [DONE] | Section 1: General. Light, Dark, System Auto with live CSS accent presets. |
+| General: Dwell Trigger | `src/entrypoints/options/main.tsx` | [DONE] | Section 2: Bar Behavior. Configurable dwellMs (200ms) and triggerWidthPx (400px) sliders. |
+| General: Keyboard Shortcut | `src/entrypoints/options/main.tsx` | [DONE] | Section 10: Shortcuts. In-app global shortcut rebind with conflict detection. |
+| General: Sound Effects | `src/entrypoints/options/main.tsx` | [DONE] | Section 9: Pomodoro. Native audio chime toggle respecting system volume. |
+| Widgets: Toggle & Reorder | `src/entrypoints/options/main.tsx` | [DONE] | Section 3: Widgets. Gallery with ON/OFF, size selection (icon/compact/expanded). |
+| Integrations: Google Calendar | `src/entrypoints/options/main.tsx` | [DONE] | Section 7: Calendar. Connect/Disconnect button using system browser PKCE loopback flow. |
+| Integrations: GitHub PAT | `src/entrypoints/options/main.tsx` | [DONE] | SecretsPort. Secured in Windows Credential Locker; never written to disk files. |
+| Integrations: LeetCode Username | `src/entrypoints/options/main.tsx` | [DONE] | Section 3: Widgets. Configured in DevLeetCodeWidget settings. |
+| Pro: License Activation | `src/entrypoints/options/main.tsx` | [DONE] | Section 11: License. License key activation modal, plan status, and deactivation. |
+| Cloud Sync: E2EE | `src/entrypoints/options/main.tsx` | [DONE] | Section 12: Cloud Sync. AES-GCM encrypted layout sync to Cloudflare D1. |
+| Privacy & Metrics | `src/entrypoints/options/main.tsx` | [DONE] | Section 13: Privacy & Data. Opt-in anonymous daily metrics counter. |
+| Danger Zone: Reset Data | `src/entrypoints/options/main.tsx` | [DONE] | Section 13: Privacy & Data. Export all data to JSON and Delete all local data/credentials. |
+| Start at Login | `apps/desktop/settings.html` | [DONE] | Section 1: General. Native Windows startup toggle via tauri-plugin-autostart. |
+| Fullscreen Suppression | `apps/desktop/settings.html` | [DONE] | Section 2: Bar Behavior. Automatic trigger pause when gaming or presenting. |
+| Layout Import from Extension | `apps/desktop/settings.html` | [DONE] | Section 14: Layout. Validated import of extension-exported JSON layouts. |
+| About & Updates | `apps/desktop/settings.html` | [DONE] | Section 15: About. Version info, release notes, and documentation links. |
 
 ---
 
@@ -428,12 +432,12 @@ where **Decision** is one of `[REUSE / ADAPT / REPLACE / REMOVE / NEW]`.
 * **M4: Extract Pure Business Logic & Unit Tests** [DONE]: Relocated `tasks.ts`, `pomodoro.ts`, `counters.ts`, `countdowns.ts`, `license.ts`, `metrics.ts` and their tests to `packages/ui`.
 * **M5: Extract Universal Widgets & Registry** [DONE]: Relocated all 10 widgets, `layoutEngine.ts`, `WidgetFrame.tsx`, `ErrorBoundary.tsx`, and `registry/` to `packages/ui`. Added test fakes (`packages/ui/src/fakes/index.ts`) and capability-driven `MusicWidget` tests.
 * **M6: Extension Adaptation** [DONE]: Implemented Chrome platform port adapters in `apps/extension/src/platform/` (`ChromeStoragePort`, `ChromeMediaPort`, `ChromeSchedulerPort`, etc.) and wired `bar.ts` to mount `packages/ui` inside `PlatformProvider`. Full quality gate verified: `pnpm lint`, `pnpm -r typecheck`, `pnpm -r test` (243/243 tests pass), extension build, and Playwright E2E (6/6 pass).
-* **M7: Desktop Window Styling & Click-Through**: Productionize Win32 `WS_EX_NOACTIVATE`, `WS_EX_TRANSPARENT`, and multi-monitor coordinate math in `apps/desktop/src-tauri/src/bar.rs`.
-* **M8: Desktop Hot-Edge Cursor Polling**: Refine dwell threshold timing and edge detection in `apps/desktop/src-tauri/src/edge.rs` with adaptive idle backoff.
-* **M9: Desktop Windows GSMTC Media Controller**: Wire Windows media session events to `MediaPort` in `apps/desktop`.
-* **M10: Desktop Settings Window & Persistence**: Create `settings.html` and wire Tauri local JSON storage.
-* **M11: Desktop Global Shortcuts & Scheduler**: Register system-wide `Alt+S` and Tokio background interval tasks.
-* **M12: Desktop Google OAuth & Cloud Sync**: Implement local loopback OAuth listener and D1 cloud sync in desktop.
+* **M7: Desktop Window Styling & Click-Through** [DONE]: Implemented Win32 `WS_EX_NOACTIVATE`, `WS_EX_TRANSPARENT`, and multi-monitor DPI coordinate math in `apps/desktop/src-tauri/src/hotedge.rs`.
+* **M8: Desktop Hot-Edge Cursor Polling** [DONE]: Implemented dwell threshold timing (200ms), leave delay (400ms), and fullscreen/drag suppression in `apps/desktop/src-tauri/src/hotedge.rs`. Pure state machine tested via unit tests.
+* **M9: Desktop Windows GSMTC Media Controller** [DONE]: Implemented Windows GSMTC integration and pure `pick_active` logic matching extension media hub in `apps/desktop/src-tauri/src/media.rs`.
+* **M10: Desktop Settings Window & Persistence** [DONE]: Implemented `apps/desktop/settings.html` and 15-section settings application in `apps/desktop/src/settings.tsx`. Atomic writes, corruption recovery (.bak), and size limit enforcement in `apps/desktop/src-tauri/src/storage.rs`.
+* **M11: Desktop Global Shortcuts & Scheduler** [DONE]: Implemented in-app shortcut rebinds with conflict detection in `apps/desktop/src-tauri/src/shortcuts.rs` and Tokio scheduler with sleep/wake overdue recovery in `apps/desktop/src-tauri/src/scheduler.rs`.
+* **M12: Desktop Google OAuth & Cloud Sync** [DONE]: Implemented loopback HTTP server with PKCE S256 in `apps/desktop/src-tauri/src/oauth.rs`, Windows Credential Locker keyring secrets in `apps/desktop/src-tauri/src/secrets.rs`, and E2EE sync in `apps/desktop/src/platform/index.ts`.
 * **M13: Quality Automation & Boundaries**: Configure ESLint `no-restricted-imports`, circular dependency checks (`madge`), and CI workflows.
 * **M14: Release Readiness & Dual Distribution**: Produce app icons, Windows MSI installer configuration, and final verification report.
 
