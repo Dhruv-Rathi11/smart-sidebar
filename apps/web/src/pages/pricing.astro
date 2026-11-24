@@ -15,7 +15,7 @@ const lifetimeCheckout = import.meta.env.PUBLIC_LS_LIFETIME_URL || 'https://chec
       </span>
       <h1 style="font-size: 2.8rem; font-weight: 800; margin: 16px 0 12px 0;">Simple, Transparent Pricing</h1>
       <p style="color: var(--text-secondary); font-size: 1.15rem; max-width: 620px; margin: 0 auto 48px auto; line-height: 1.6;">
-        SlimBar's core experience is free and 100% private. Power users and professionals can upgrade to Pro for end-to-end encrypted cloud sync and multi-device workflows.
+        SlimBar's core desktop experience is free and 100% private. Power users can upgrade to Pro for end-to-end encrypted cloud sync and multi-PC workflows.
       </p>
 
       <!-- 3 Tier Cards (Free, Pro Yearly/Monthly, Pro Lifetime) -->
@@ -31,23 +31,23 @@ const lifetimeCheckout = import.meta.env.PUBLIC_LS_LIFETIME_URL || 'https://chec
             $0 USD • No credit card required
           </div>
           <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 24px; line-height: 1.5;">
-            Everything you need for everyday focus, music control, and distraction-free study.
+            Everything you need for everyday focus, system media control, and distraction-free workflow.
           </p>
 
           <ul style="list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 0.9rem; margin-bottom: 32px; flex: 1;">
-            <li>✓ 44px slim bar overlay + Shadow DOM isolation</li>
-            <li>✓ Universal music control (YouTube, Spotify, YT Music)</li>
-            <li>✓ Clock & 2 timezone clocks</li>
+            <li>✓ Auto-hiding hot-edge desktop bar (Tauri v2 + Rust)</li>
+            <li>✓ Windows Media Control (Spotify, YouTube, VLC)</li>
+            <li>✓ World clock & timezone clocks</li>
             <li>✓ Pomodoro focus timer & audio alerts</li>
-            <li>✓ Tasks list & quick scratchpad notes</li>
+            <li>✓ Tasks checklist & scratchpad notes</li>
             <li>✓ 1 Google Calendar account connection</li>
-            <li>✓ Up to 2 workspace profiles (Study, Work)</li>
-            <li>✓ LeetCode & GitHub dev widgets</li>
-            <li>✓ 100% private, on-device local storage</li>
+            <li>✓ Up to 2 workspace profiles (Work, Personal)</li>
+            <li>✓ LeetCode & GitHub developer widgets</li>
+            <li>✓ 100% private on-device storage</li>
           </ul>
 
-          <a href="/waitlist" class="btn btn-secondary" style="text-align: center; justify-content: center; width: 100%;">
-            Get Free Extension
+          <a href="/#install-guide" class="btn btn-secondary" style="text-align: center; justify-content: center; width: 100%;">
+            Download Free Desktop App
           </a>
         </div>
 
@@ -64,15 +64,15 @@ const lifetimeCheckout = import.meta.env.PUBLIC_LS_LIFETIME_URL || 'https://chec
             Save 33% (approx ${PRICING_TIERS.yearly.priceUsd} USD) • or ₹{PRICING_TIERS.monthly.priceInr}/mo
           </div>
           <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 24px; line-height: 1.5;">
-            For developers and remote professionals who work seamlessly across laptops and workstations.
+            For developers and remote professionals who work seamlessly across laptops and desktop PCs.
           </p>
 
           <ul style="list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 0.9rem; margin-bottom: 32px; flex: 1;">
             <li>✓ <strong>All Free tier features included</strong></li>
             <li>✓ <strong>End-to-end encrypted cloud sync</strong> (AES-GCM-256)</li>
-            <li>✓ <strong>Unlimited profiles</strong> (Study, Deep Work, Gaming, Chill)</li>
+            <li>✓ <strong>Unlimited profiles</strong> (Work, Deep Focus, Gaming, Casual)</li>
             <li>✓ <strong>Unlimited Google Calendar accounts</strong></li>
-            <li>✓ <strong>Activate on up to 3 devices</strong> simultaneously</li>
+            <li>✓ <strong>Activate on up to 3 PCs/laptops</strong> simultaneously</li>
             <li>✓ Unlimited habit counters & event countdowns</li>
             <li>✓ Priority feature requests & email support</li>
           </ul>
@@ -102,8 +102,8 @@ const lifetimeCheckout = import.meta.env.PUBLIC_LS_LIFETIME_URL || 'https://chec
             <li>✓ <strong>Everything in Pro Yearly</strong></li>
             <li>✓ <strong>Lifetime updates</strong> & future v2/v3 releases</li>
             <li>✓ End-to-end encrypted sync forever</li>
-            <li>✓ Up to 3 active browser devices with deactivation slot management</li>
-            <li>✓ Lifetime Early Adopter badge & support</li>
+            <li>✓ Up to 3 active PC device slots with self-service management</li>
+            <li>✓ Early Adopter badge & priority support</li>
           </ul>
 
           <a href={lifetimeCheckout} class="btn btn-secondary" style="text-align: center; justify-content: center; width: 100%;">
@@ -145,12 +145,12 @@ const lifetimeCheckout = import.meta.env.PUBLIC_LS_LIFETIME_URL || 'https://chec
             </thead>
             <tbody>
               <tr style="border-bottom: 1px solid var(--border-color);">
-                <td style="padding: 14px 20px; font-weight: 500;">44px Slim Bar & Shadow DOM isolation</td>
+                <td style="padding: 14px 20px; font-weight: 500;">Native Hot-Edge Desktop Bar (Tauri v2)</td>
                 <td style="padding: 14px 20px; text-align: center; color: #10b981;">✓ Included</td>
                 <td style="padding: 14px 20px; text-align: center; color: #10b981;">✓ Included</td>
               </tr>
               <tr style="border-bottom: 1px solid var(--border-color);">
-                <td style="padding: 14px 20px; font-weight: 500;">Universal Media Player (YouTube, Spotify, etc.)</td>
+                <td style="padding: 14px 20px; font-weight: 500;">Windows Media Transport Controls (GSMTC)</td>
                 <td style="padding: 14px 20px; text-align: center; color: #10b981;">✓ Included</td>
                 <td style="padding: 14px 20px; text-align: center; color: #10b981;">✓ Included</td>
               </tr>
@@ -160,7 +160,7 @@ const lifetimeCheckout = import.meta.env.PUBLIC_LS_LIFETIME_URL || 'https://chec
                 <td style="padding: 14px 20px; text-align: center; color: #10b981;">✓ Included</td>
               </tr>
               <tr style="border-bottom: 1px solid var(--border-color);">
-                <td style="padding: 14px 20px; font-weight: 500;">Pomodoro Timer & Intervals</td>
+                <td style="padding: 14px 20px; font-weight: 500;">Pomodoro Focus Timer & System Audio Chimes</td>
                 <td style="padding: 14px 20px; text-align: center; color: #10b981;">✓ Included</td>
                 <td style="padding: 14px 20px; text-align: center; color: #10b981;">✓ Included</td>
               </tr>
@@ -170,12 +170,12 @@ const lifetimeCheckout = import.meta.env.PUBLIC_LS_LIFETIME_URL || 'https://chec
                 <td style="padding: 14px 20px; text-align: center; color: #10b981;">✓ Included</td>
               </tr>
               <tr style="border-bottom: 1px solid var(--border-color);">
-                <td style="padding: 14px 20px; font-weight: 500;">Workspace Profiles (Study, Work, Chill)</td>
+                <td style="padding: 14px 20px; font-weight: 500;">Workspace Profiles (Work, Study, Chill)</td>
                 <td style="padding: 14px 20px; text-align: center; color: var(--text-secondary);">2 profiles</td>
                 <td style="padding: 14px 20px; text-align: center; color: #10b981;">Unlimited</td>
               </tr>
               <tr style="border-bottom: 1px solid var(--border-color);">
-                <td style="padding: 14px 20px; font-weight: 500;">Google Calendar Integration</td>
+                <td style="padding: 14px 20px; font-weight: 500;">Google Calendar Integration (PKCE OAuth)</td>
                 <td style="padding: 14px 20px; text-align: center; color: var(--text-secondary);">1 account</td>
                 <td style="padding: 14px 20px; text-align: center; color: #10b981;">Multiple accounts</td>
               </tr>
@@ -187,12 +187,12 @@ const lifetimeCheckout = import.meta.env.PUBLIC_LS_LIFETIME_URL || 'https://chec
               <tr style="border-bottom: 1px solid var(--border-color);">
                 <td style="padding: 14px 20px; font-weight: 500;">End-to-End Encrypted Cloud Sync (AES-GCM)</td>
                 <td style="padding: 14px 20px; text-align: center; color: var(--text-secondary);">—</td>
-                <td style="padding: 14px 20px; text-align: center; color: #10b981;">✓ Instant multi-device sync</td>
+                <td style="padding: 14px 20px; text-align: center; color: #10b981;">✓ Instant multi-PC sync</td>
               </tr>
               <tr style="border-bottom: 1px solid var(--border-color);">
-                <td style="padding: 14px 20px; font-weight: 500;">Active Browser Instances</td>
-                <td style="padding: 14px 20px; text-align: center; color: var(--text-secondary);">1 browser</td>
-                <td style="padding: 14px 20px; text-align: center; color: #10b981;">Up to 3 devices</td>
+                <td style="padding: 14px 20px; font-weight: 500;">Concurrent PC Activations</td>
+                <td style="padding: 14px 20px; text-align: center; color: var(--text-secondary);">1 PC</td>
+                <td style="padding: 14px 20px; text-align: center; color: #10b981;">Up to 3 PCs</td>
               </tr>
               <tr>
                 <td style="padding: 14px 20px; font-weight: 500;">Support Priority</td>
