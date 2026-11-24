@@ -3,12 +3,16 @@ import { MediaState, PomodoroMode } from '@slimbar/shared';
 import { ALARM_NAMES, clearPomodoroAlarm, schedulePomodoroAlarm, setupPeriodicAlarms } from '../lib/alarms';
 import { getPomodoro, setPomodoro, getSettings } from '../lib/storage';
 import { pickActive } from '../lib/media-hub';
-import { completeSession, pauseTimer, startTimer } from '../lib/pomodoro';
+import {
+  completeSession,
+  pauseTimer,
+  startTimer,
+  refreshLicense,
+  flushMetrics,
+  recordPomodoroCompleted,
+} from '@slimbar/ui';
 import { disconnectCalendar, fetchTodayEvents, getToken } from '../lib/calendar';
-import { refreshLicense } from '../lib/license';
 import { syncLayout } from '../lib/sync';
-import { flushMetrics } from '../lib/metrics';
-import { recordPomodoroCompleted } from '../lib/review';
 
 export const KEY = 'mediaByTab';
 
@@ -128,7 +132,7 @@ export default defineBackground(() => {
     const active = pickActive(media);
 
     const digest = active
-      ? `${active.tabId}|${active.title}|${active.artist}|${active.playing}`
+      ? `${active.sourceAppId}|${active.title}|${active.artist}|${active.playing}`
       : 'none';
 
     if (lastBroadcastDigest === digest) {
@@ -298,7 +302,8 @@ export default defineBackground(() => {
     if (message.type === 'MEDIA_UPDATE' && sender.tab?.id) {
       const tabId = sender.tab.id;
       const state: MediaState = {
-        tabId,
+        sourceAppId: String(tabId),
+        sourceAppName: message.state?.sourceAppName ?? 'Browser Tab',
         ...message.state,
       };
 
@@ -344,11 +349,11 @@ export default defineBackground(() => {
     // 5. MEDIA_COMMAND (forward via tabs.sendMessage)
     if (message.type === 'MEDIA_COMMAND') {
       (async () => {
-        let targetTabId = message.tabId;
+        let targetTabId = message.tabId || (message.sourceAppId ? Number(message.sourceAppId) : 0);
         if (!targetTabId) {
           const media = await load();
           const active = pickActive(media);
-          targetTabId = active?.tabId ?? 0;
+          targetTabId = (active as any)?.tabId ?? (active?.sourceAppId ? Number(active.sourceAppId) : 0);
         }
 
         if (targetTabId) {
@@ -368,11 +373,15 @@ export default defineBackground(() => {
     // 6. FOCUS_TAB (tabs.update active + windows.update focused)
     if (message.type === 'FOCUS_TAB' || message.type === 'FOCUS_MEDIA_TAB') {
       (async () => {
-        let targetTabId = message.tabId || message.payload?.tabId;
+        let targetTabId =
+          message.tabId ||
+          message.payload?.tabId ||
+          (message.sourceAppId ? Number(message.sourceAppId) : 0) ||
+          (message.payload?.sourceAppId ? Number(message.payload.sourceAppId) : 0);
         if (!targetTabId) {
           const media = await load();
           const active = pickActive(media);
-          targetTabId = active?.tabId ?? 0;
+          targetTabId = (active as any)?.tabId ?? (active?.sourceAppId ? Number(active.sourceAppId) : 0);
         }
 
         if (targetTabId) {

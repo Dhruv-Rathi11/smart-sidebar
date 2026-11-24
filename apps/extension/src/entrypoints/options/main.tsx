@@ -32,15 +32,15 @@ import {
   importLayoutFromJson,
   WidgetDef,
 } from '../../registry';
-import { requestGitHubPermission } from '../../lib/github';
 import {
+  requestGitHubPermission,
   activateLicense,
   deactivateLicense,
   isPro,
   verifyTokenSignature,
-} from '../../lib/license';
+  ProGate,
+} from '@slimbar/ui';
 import { syncLayout } from '../../lib/sync';
-import { ProGate } from '../../components/ProGate';
 
 const ACCENT_PRESETS = [
   '#3b82f6', // Blue

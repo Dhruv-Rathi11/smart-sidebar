@@ -187,8 +187,8 @@ describe('SlimBar Content Script & Bar Mounting', () => {
     mountBar(container, shadowRoot, host);
 
     const activeTrack: MediaState = {
-      tabId: 42,
-      site: 'youtube',
+      sourceAppId: '42',
+      sourceAppName: 'YouTube',
       title: 'Bohemian Rhapsody',
       artist: 'Queen',
       artwork: 'https://example.com/bohemian.jpg',

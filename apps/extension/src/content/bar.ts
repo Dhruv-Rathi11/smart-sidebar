@@ -1,8 +1,8 @@
 import { h, render } from 'preact';
 import { MediaCmd, MediaState, Msg, Settings, LayoutSync, DEFAULT_LAYOUT, WidgetSize } from '@slimbar/shared';
 import { getSettings, isSiteDisabled, watchSettings, getLayout, setLayout, watchLayout } from '../lib/storage';
-import { getEnabledWidgets, WidgetFrame } from '../registry';
-import { recordBarExpand } from '../lib/metrics';
+import { getEnabledWidgets, WidgetFrame, PlatformProvider, recordBarExpand } from '@slimbar/ui';
+import { createChromePlatformPorts, ChromeMediaPort } from '../platform';
 
 // Vanilla TS Bar & Dock implementation for SlimBar
 let barElement: HTMLElement | null = null;
@@ -54,7 +54,7 @@ export function getIsDockOpen(): boolean {
 function sendMediaCommand(cmd: MediaCmd, value?: number): void {
   if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
   try {
-    const tabId = activeMedia?.tabId ?? 0;
+    const tabId = activeMedia?.sourceAppId ? Number(activeMedia.sourceAppId) : 0;
     const msg: Msg = {
       type: 'MEDIA_COMMAND',
       tabId,
@@ -754,6 +754,11 @@ export function mountBar(
 
   // Layout state and Preact rendering
   let currentLayout: LayoutSync = DEFAULT_LAYOUT;
+  const chromePlatform = createChromePlatformPorts(activeMedia);
+  import('@slimbar/ui').then(({ setActiveStoragePort, setActiveSchedulerPort }) => {
+    setActiveStoragePort(chromePlatform.storage);
+    setActiveSchedulerPort(chromePlatform.scheduler);
+  });
 
   function renderDockWidgets() {
     const enabledWidgets = getEnabledWidgets(currentLayout, currentLayout.profile);
@@ -763,20 +768,24 @@ export function mountBar(
 
     render(
       h(
-        'div',
-        {
-          class: 'sb-dock-widgets-list',
-          style: { display: 'flex', flexDirection: 'column', gap: '8px' },
-        },
-        enabledWidgets.map((widget) => {
-          const size: WidgetSize = (sizes[widget.id] as WidgetSize) || 'compact';
-          return h(WidgetFrame, {
-            key: widget.id,
-            widget,
-            size,
-            ...(widget.id === 'music' ? { media: activeMedia } : {}),
-          });
-        })
+        PlatformProvider,
+        { platform: chromePlatform },
+        h(
+          'div',
+          {
+            class: 'sb-dock-widgets-list',
+            style: { display: 'flex', flexDirection: 'column', gap: '8px' },
+          },
+          enabledWidgets.map((widget) => {
+            const size: WidgetSize = (sizes[widget.id] as WidgetSize) || 'compact';
+            return h(WidgetFrame, {
+              key: widget.id,
+              widget,
+              size,
+              ...(widget.id === 'music' ? { media: activeMedia } : {}),
+            });
+          })
+        )
       ),
       widgetsRoot
     );
@@ -993,6 +1002,7 @@ export function mountBar(
       try {
         if (message?.type === 'ACTIVE_MEDIA_CHANGED') {
           activeMedia = message.state || null;
+          (chromePlatform.media as ChromeMediaPort).setActiveState?.(activeMedia);
           updateCollapsedMediaUI();
           renderDockWidgets();
         } else if (

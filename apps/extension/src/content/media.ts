@@ -170,8 +170,9 @@ export function updateMediaState(forceImmediate = false): void {
   const isHeartbeatDue = now - lastSentAt >= 5000;
 
   if (forceImmediate || isMeaningfulChange || isHeartbeatDue) {
-    const state: Omit<MediaState, 'tabId'> = {
-      site: getSiteName(),
+    const state: MediaState = {
+      sourceAppId: currentTabId != null ? String(currentTabId) : null,
+      sourceAppName: getSiteName(),
       title,
       artist,
       artwork,

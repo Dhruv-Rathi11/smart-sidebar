@@ -34,6 +34,47 @@ export default tseslint.config(
         __filename: 'readonly',
       },
     },
+  },
+  {
+    files: ['packages/ui/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'chrome',
+              message: 'Direct chrome API usage is forbidden in packages/ui. Use PlatformContext ports instead.',
+            },
+            {
+              name: 'browser',
+              message: 'Direct browser API usage is forbidden in packages/ui. Use PlatformContext ports instead.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['@tauri-apps/*'],
+              message: 'Direct Tauri API usage is forbidden in packages/ui. Use PlatformContext ports instead.',
+            },
+            {
+              group: ['wxt/*', 'wxt'],
+              message: 'WXT imports are forbidden in packages/ui.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'chrome',
+          message: 'chrome global is forbidden in packages/ui. Use PlatformContext ports instead.',
+        },
+        {
+          name: 'browser',
+          message: 'browser global is forbidden in packages/ui. Use PlatformContext ports instead.',
+        },
+      ],
+    },
   }
 );
 

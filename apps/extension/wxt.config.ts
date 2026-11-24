@@ -64,7 +64,9 @@ export default defineConfig({
       alias: {
         '@': path.resolve(__dirname, 'src'),
         '@slimbar/shared': path.resolve(__dirname, '../../packages/shared/src'),
-        'wxt/utils/storage': 'wxt/storage',
+        '@slimbar/ui': path.resolve(__dirname, '../../packages/ui/src'),
+        'wxt/storage': path.resolve(__dirname, 'node_modules/wxt/dist/storage.mjs'),
+        'wxt/utils/storage': path.resolve(__dirname, 'node_modules/wxt/dist/storage.mjs'),
       },
     },
   }),

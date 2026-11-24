@@ -1,0 +1,28 @@
+{
+  "name": "@slimbar/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@slimbar/shared": "workspace:*",
+    "clsx": "^2.1.1",
+    "jose": "^5.9.6",
+    "lucide-preact": "^0.460.0",
+    "preact": "^10.25.4",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.9.4",
+    "@types/node": "^22.10.7",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^2.1.8"
+  }
+}

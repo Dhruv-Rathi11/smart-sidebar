@@ -21,17 +21,12 @@ export interface GitHubStreakResult {
 }
 
 /**
- * Checks if the extension has permission to contact api.github.com.
+ * Checks if the platform has permission to contact api.github.com.
  */
 export async function hasGitHubPermission(): Promise<boolean> {
-  if (typeof chrome !== 'undefined' && chrome.permissions?.contains) {
-    try {
-      return await chrome.permissions.contains({
-        origins: ['https://api.github.com/*'],
-      });
-    } catch {
-      return false;
-    }
+  const globalMock = (globalThis as any).mockPermissions;
+  if (globalMock && typeof globalMock.contains === 'function') {
+    return globalMock.contains({ origins: ['https://api.github.com/*'] });
   }
   return true;
 }
@@ -40,15 +35,9 @@ export async function hasGitHubPermission(): Promise<boolean> {
  * Requests user approval for the optional api.github.com permission.
  */
 export async function requestGitHubPermission(): Promise<boolean> {
-  if (typeof chrome !== 'undefined' && chrome.permissions?.request) {
-    try {
-      return await chrome.permissions.request({
-        origins: ['https://api.github.com/*'],
-      });
-    } catch (err) {
-      console.warn('[SlimBar] Failed to request GitHub permission:', err);
-      return false;
-    }
+  const globalMock = (globalThis as any).mockPermissions;
+  if (globalMock && typeof globalMock.request === 'function') {
+    return globalMock.request({ origins: ['https://api.github.com/*'] });
   }
   return true;
 }

@@ -422,12 +422,12 @@ where **Decision** is one of `[REUSE / ADAPT / REPLACE / REMOVE / NEW]`.
 
 ## 6. Proposed Ordered Work List (Mapped to Prompts M1–M14)
 
-* **M1: Inventory & Migration Map** *(Current task)*: Comprehensive inventory of all 82 extension source files and desktop mapping. Commit: `chore: migration map`.
-* **M2: UI Package Skeleton**: Create `packages/ui` with Preact, Vite, TypeScript, and monorepo workspace wiring.
-* **M3: Cross-Platform Ports & Shared Types**: Define `StoragePort`, `MediaPort`, `NotifyPort`, `AuthPort`, `SchedulerPort` in `packages/shared`.
-* **M4: Extract Pure Business Logic & Unit Tests**: Relocate `tasks.ts`, `pomodoro.ts`, `counters.ts`, `countdowns.ts`, `license.ts`, `metrics.ts` and their tests to `packages/ui`.
-* **M5: Extract Universal Widgets & Registry**: Relocate all 10 widgets, `layoutEngine.ts`, `WidgetFrame.tsx`, and `registry.tsx` to `packages/ui`.
-* **M6: Extension Adaptation**: Create Chrome platform port adapters in `apps/extension/src/platform/` and wire `bar.ts` to mount `packages/ui`.
+* **M1: Inventory & Migration Map** [DONE]: Comprehensive inventory of all 82 extension source files and desktop mapping. Commit: `chore: migration map`.
+* **M2: UI Package Skeleton** [DONE]: Created `packages/ui` with Preact, Vite, TypeScript, ESLint boundary rules, and monorepo workspace wiring.
+* **M3: Cross-Platform Ports & Shared Types** [DONE]: Defined all 9 ports in `packages/shared/src/ports.ts` (`StoragePort`, `SecretsPort`, `MediaPort`, `NotifyPort`, `SchedulerPort`, `AuthPort`, `ShortcutPort`, `HttpPort`, `PlatformInfo`), and updated `MediaState` with `sourceAppId`/`sourceAppName`.
+* **M4: Extract Pure Business Logic & Unit Tests** [DONE]: Relocated `tasks.ts`, `pomodoro.ts`, `counters.ts`, `countdowns.ts`, `license.ts`, `metrics.ts` and their tests to `packages/ui`.
+* **M5: Extract Universal Widgets & Registry** [DONE]: Relocated all 10 widgets, `layoutEngine.ts`, `WidgetFrame.tsx`, `ErrorBoundary.tsx`, and `registry/` to `packages/ui`. Added test fakes (`packages/ui/src/fakes/index.ts`) and capability-driven `MusicWidget` tests.
+* **M6: Extension Adaptation** [DONE]: Implemented Chrome platform port adapters in `apps/extension/src/platform/` (`ChromeStoragePort`, `ChromeMediaPort`, `ChromeSchedulerPort`, etc.) and wired `bar.ts` to mount `packages/ui` inside `PlatformProvider`. Full quality gate verified: `pnpm lint`, `pnpm -r typecheck`, `pnpm -r test` (243/243 tests pass), extension build, and Playwright E2E (6/6 pass).
 * **M7: Desktop Window Styling & Click-Through**: Productionize Win32 `WS_EX_NOACTIVATE`, `WS_EX_TRANSPARENT`, and multi-monitor coordinate math in `apps/desktop/src-tauri/src/bar.rs`.
 * **M8: Desktop Hot-Edge Cursor Polling**: Refine dwell threshold timing and edge detection in `apps/desktop/src-tauri/src/edge.rs` with adaptive idle backoff.
 * **M9: Desktop Windows GSMTC Media Controller**: Wire Windows media session events to `MediaPort` in `apps/desktop`.

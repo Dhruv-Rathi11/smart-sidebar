@@ -7,8 +7,7 @@ import {
   WidgetId,
 } from '@slimbar/shared';
 import { getLayout, getSettings, setLayout } from '../lib/storage';
-import { WIDGET_REGISTRY } from '../registry/registry';
-import { WidgetErrorBoundary } from '../registry/ErrorBoundary';
+import { WIDGET_REGISTRY, WidgetErrorBoundary } from '@slimbar/ui';
 
 export function SidebarRoot() {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -141,6 +140,7 @@ export function SidebarRoot() {
         <div class="sb-widget-list">
           {activeWidgetIds.map((widgetId) => {
             const entry = WIDGET_REGISTRY[widgetId];
+            if (!entry) return null;
             const size = currentProfile?.sizes[widgetId] || 'compact';
             const Component = entry.component;
 

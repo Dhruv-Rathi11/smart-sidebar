@@ -23,8 +23,8 @@ describe('Background Multi-Tab Media Tracking & Session Persistence', () => {
 
   it('saves and loads media states by tab in chrome.storage.session', async () => {
     const tab1: MediaState = {
-      tabId: 101,
-      site: 'youtube',
+      sourceAppId: '101',
+      sourceAppName: 'YouTube',
       title: 'YouTube Video',
       artist: 'Creator',
       artwork: null,
@@ -46,8 +46,8 @@ describe('Background Multi-Tab Media Tracking & Session Persistence', () => {
   it('satisfies ACCEPTANCE: YouTube in Tab A + another media site in Tab B returns playing and survives restart', async () => {
     // 1. YouTube in Tab A (paused)
     const tabA: MediaState = {
-      tabId: 101,
-      site: 'youtube',
+      sourceAppId: '101',
+      sourceAppName: 'YouTube',
       title: 'Lofi Girl Live',
       artist: 'Lofi Girl',
       artwork: 'https://example.com/lofi.jpg',
@@ -61,8 +61,8 @@ describe('Background Multi-Tab Media Tracking & Session Persistence', () => {
 
     // 2. Spotify in Tab B (playing)
     const tabB: MediaState = {
-      tabId: 102,
-      site: 'spotify',
+      sourceAppId: '102',
+      sourceAppName: 'Spotify',
       title: 'Bohemian Rhapsody',
       artist: 'Queen',
       artwork: 'https://example.com/queen.jpg',
@@ -80,7 +80,7 @@ describe('Background Multi-Tab Media Tracking & Session Persistence', () => {
     // Verify pickActive returns the playing one (Tab B)
     const activeBefore = pickActive(await load());
     expect(activeBefore).not.toBeNull();
-    expect(activeBefore?.tabId).toBe(102);
+    expect(activeBefore?.sourceAppId).toBe('102');
     expect(activeBefore?.title).toBe('Bohemian Rhapsody');
 
     // 3. Simulate Service Worker stop/restart (in-memory state cleared, load from storage.session)
@@ -89,15 +89,15 @@ describe('Background Multi-Tab Media Tracking & Session Persistence', () => {
     expect(restoredMap[102]).toBeDefined();
 
     const activeAfterRestart = pickActive(restoredMap);
-    expect(activeAfterRestart?.tabId).toBe(102);
+    expect(activeAfterRestart?.sourceAppId).toBe('102');
     expect(activeAfterRestart?.playing).toBe(true);
   });
 
   it('removes stale non-playing entries after 60s during media-gc', async () => {
     const now = 200000;
     const activePlayingTab: MediaState = {
-      tabId: 1,
-      site: 'youtube',
+      sourceAppId: '1',
+      sourceAppName: 'YouTube',
       title: 'Playing Video',
       artist: 'Creator',
       artwork: null,
@@ -110,8 +110,8 @@ describe('Background Multi-Tab Media Tracking & Session Persistence', () => {
     };
 
     const stalePausedTab: MediaState = {
-      tabId: 2,
-      site: 'generic',
+      sourceAppId: '2',
+      sourceAppName: 'generic',
       title: 'Old Paused Podcast',
       artist: 'Podcaster',
       artwork: null,

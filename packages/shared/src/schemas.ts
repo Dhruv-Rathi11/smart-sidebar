@@ -203,5 +203,21 @@ export const SyncPayloadSchema = z.object({
 });
 export type SyncPayload = z.infer<typeof SyncPayloadSchema>;
 
+export const MediaStateSchema = z.object({
+  sourceAppId: z.string().nullable(),
+  sourceAppName: z.string().nullable(),
+  title: z.string().nullable(),
+  artist: z.string().nullable(),
+  artwork: z.string().nullable(),
+  playing: z.boolean(),
+  volume: z.number(),
+  currentTime: z.number(),
+  duration: z.number(),
+  updatedAt: z.number(),
+  lastPlayedAt: z.number(),
+});
+export type MediaStateFromSchema = z.infer<typeof MediaStateSchema>;
+
+
 
 

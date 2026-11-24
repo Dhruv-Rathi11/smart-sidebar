@@ -269,6 +269,12 @@ Object.defineProperty(globalThis, 'browser', {
   configurable: true,
 });
 
+import { setActiveStoragePort, setActiveSchedulerPort } from '@slimbar/ui';
+import { ChromeStoragePort, ChromeSchedulerPort } from '../src/platform';
+
+setActiveStoragePort(new ChromeStoragePort());
+setActiveSchedulerPort(new ChromeSchedulerPort());
+
 import { TextEncoder as NodeTextEncoder, TextDecoder as NodeTextDecoder } from 'node:util';
 import nodeCrypto from 'node:crypto';
 

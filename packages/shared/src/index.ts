@@ -2,6 +2,7 @@ export * from './messages';
 export * from './schemas';
 export * from './constants';
 export * from './pro';
+export * from './ports';
 
 // Aliases for layout & settings types
 import type { Layout, Settings } from './schemas';

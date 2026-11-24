@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@slimbar/shared": "workspace:*",
+    "@slimbar/ui": "workspace:*",
     "clsx": "^2.1.1",
     "jose": "^5.9.6",
     "lucide-preact": "^0.460.0",

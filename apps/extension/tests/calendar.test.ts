@@ -13,7 +13,7 @@ import {
   disconnectCalendar,
 } from '../src/lib/calendar';
 import { CalendarEvent, CalendarCache } from '@slimbar/shared';
-import { CalendarWidget } from '../src/widgets/CalendarWidget';
+import { CalendarWidget } from '@slimbar/ui';
 import { getCalendarCache, setCalendarCache } from '../src/lib/storage';
 import { mockIdentity } from './setup';
 import { refreshCalendarEvents } from '../src/entrypoints/background';

@@ -13,6 +13,7 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, 'src'),
       '@slimbar/shared': path.resolve(__dirname, '../../packages/shared/src'),
+      '@slimbar/ui': path.resolve(__dirname, '../../packages/ui/src'),
       'wxt/utils/storage': 'wxt/storage',
     },
   },

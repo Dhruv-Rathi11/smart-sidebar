@@ -14,9 +14,9 @@ import {
   getModeDuration,
   checkDayReset,
   POMODORO_ALARM_NAME,
-} from '../src/lib/pomodoro';
+  PomodoroWidget,
+} from '@slimbar/ui';
 import { PomodoroState } from '@slimbar/shared';
-import { PomodoroWidget } from '../src/widgets/PomodoroWidget';
 import { getPomodoro, setPomodoro, setSettings, defaultSettings } from '../src/lib/storage';
 import { checkStartupPomodoro, playSound } from '../src/entrypoints/background';
 import { mockAlarms, mockNotifications, mockOffscreen, mockBrowser } from './setup';

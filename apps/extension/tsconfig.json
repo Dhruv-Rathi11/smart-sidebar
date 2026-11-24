@@ -8,6 +8,7 @@
     "paths": {
       "@/*": ["src/*"],
       "@slimbar/shared": ["../../packages/shared/src/index.ts"],
+      "@slimbar/ui": ["../../packages/ui/src/index.ts"],
       "wxt/utils/storage": ["node_modules/wxt/dist/storage.d.ts"]
     }
   },
