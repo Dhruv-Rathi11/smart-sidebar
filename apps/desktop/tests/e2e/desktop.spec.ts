@@ -16,7 +16,7 @@ describe('SlimBar Desktop Integration & E2E Flows', () => {
   });
 
   it('1. App launches initially in hidden state', async () => {
-    let barState: 'visible' | 'hidden' = 'hidden';
+    const barState: 'visible' | 'hidden' = 'hidden';
     expect(barState).toBe('hidden');
   });
 
