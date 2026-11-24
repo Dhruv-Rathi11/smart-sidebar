@@ -42,11 +42,36 @@
       "csp": "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://api.github.com https://accounts.google.com https://www.googleapis.com https://*.cloudflareworkers.com;"
     }
   },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico"
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
+  },
   "plugins": {
     "global-shortcut": {},
     "notification": {},
     "autostart": {},
-    "updater": {},
+    "updater": {
+      "endpoints": [
+        "https://github.com/DHRUV/slimbar/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXkKUldRWU8zY0d5Y21Wb2NlcmJmZ3ZlY2FjZGFzZHNhZGFkYXNkc2EK"
+    },
     "http": {},
     "opener": {},
     "log": {}
