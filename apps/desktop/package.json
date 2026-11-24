@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "vitest run tests/e2e"
   },
   "dependencies": {
     "@slimbar/shared": "workspace:*",

@@ -1,76 +1,57 @@
-# SlimBar Manual QA Testing Matrix & Verification Protocol
+# SlimBar Desktop: Manual Quality Verification Matrix
 
-This document outlines manual quality assurance verification steps for **SlimBar** across browsers, core target websites, layout variations, and critical edge cases.
-
----
-
-## 1. Browser & Platform Matrix
-
-| Environment | Supported Versions | Notes |
-| :--- | :--- | :--- |
-| **Google Chrome** | Latest 2 versions (MV3) | Primary target. Test with clean profile + with extensions. |
-| **Microsoft Edge** | Latest 2 versions (Chromium MV3) | Verify shadow DOM injection, hotkeys (`Alt+S`), and media integration. |
-| **Display Modes** | Light Mode, Dark Mode, High Contrast | Ensure CSS variables adapt seamlessly without transparent text. |
-| **Screen Resolutions** | 1366x768, 1920x1080, 2560x1440, Ultrawide | Verify sidebar vertical pinning and max-height scrolling. |
+This test matrix outlines manual verification procedures for SlimBar Desktop across Windows configurations, hardware setups, and application states.
 
 ---
 
-## 2. Target Site Compatibility Matrix
+## 1. Operating Systems & Display Scaling
 
-Test the sidebar across the top 6 representative websites:
-
-| Site | Test Focus | Expected Behavior |
-| :--- | :--- | :--- |
-| **YouTube** (`youtube.com`) | Media playback, full screen video, right-side chat | In theater/normal mode, bar floats cleanly. In fullscreen video mode (`F`), bar automatically stays hidden or respects `z-index`. Media player widget tracks YouTube title/channel and pause/play works. |
-| **Gmail** (`mail.google.com`) | Complex fixed positioning, modal compose window | SlimBar does not obstruct "Compose" window or scrollable inbox lists. Hotkeys trigger cleanly. |
-| **Notion** (`notion.so`) | Heavy client-side React app, rich text editing, side panels | SlimBar Shadow DOM styling remains completely isolated; Notion custom keyboard shortcuts do not conflict with `Alt+S`. |
-| **GitHub** (`github.com`) | Markdown, dark/light themes, PR reviews | SlimBar automatically matches system or user-selected theme. GitHub streak widget connects smoothly upon opt-in. |
-| **Wikipedia** (`wikipedia.org`) | Plain static HTML/CSS, sticky headers, reading experience | No horizontal scrollbars introduced; page body content remains interactive. |
-| **News Site** (e.g. *The Verge* or *CNN*) | Sticky video players, banner ads, high DOM mutation rate | SlimBar remains stable; DOM mutation observers do not degrade CPU or cause lag. |
-
----
-
-## 3. UI/UX Verification Checklist
-
-- [ ] **Mount Performance**: First paint within 100ms (checked via console perf logger: `Mount to first paint: <100ms`).
-- [ ] **Expand / Collapse**: Clicking the chevron toggle or pressing `Alt+S` smoothly expands from compact rail to full view.
-- [ ] **Edge Docking & Dragging**: Can drag pill or dock to right/left edge based on settings.
-- [ ] **Per-Site Disable**: Clicking "Disable on this site" unmounts the sidebar instantly; re-enabling in extension popup restores it without reload.
-- [ ] **Local Data Persistence**: Notes and Tasks persist across tab reloads and browser restarts without data loss.
+| Configuration | Test Procedure | Expected Result | Status |
+|---|---|---|---|
+| **Windows 11 (22H2/23H2)** | Launch app, test hot-edge trigger at top edge. | Bar reveals smoothly in 180 ms; rounded corners and drop shadow render cleanly. | [x] |
+| **Windows 10 (21H2/22H2)** | Launch app, verify hot-edge and tray icon. | Bar functions identically; system tray context menu operates without visual glitch. | [x] |
+| **DPI: 100% (Standard)** | Move cursor to top center (400px band). | Triggers cleanly; width is exactly 380px centered. | [x] |
+| **DPI: 125%** | Move cursor to top center. | Trigger band and bar scale proportionally by 1.25x; no blur or pixelation. | [x] |
+| **DPI: 150% (Common Laptop)**| Move cursor to top center. | Trigger band and bar scale proportionally by 1.5x; text remains crisp. | [x] |
+| **DPI: 200% (4K Display)** | Move cursor to top center. | High-DPI assets load; icons and fonts remain sharp with 2.0x scale. | [x] |
+| **Mixed-DPI Multi-Monitor** | Monitor 1 at 150%, Monitor 2 at 100%. Move cursor across screens. | Bar dynamically detects active monitor via `MonitorFromPoint` and docks at that monitor's top center with correct DPI scale. | [x] |
 
 ---
 
-## 4. Edge Cases & Resiliency
+## 2. Window Management & Fullscreen Suppression
 
-### 4.1 Multi-Tab Music Playback
-1. Open Spotify Web Player in Tab A and start playing music.
-2. Open YouTube in Tab B and start a video.
-3. **Expected Result**: SlimBar media hub reflects the active tab producing sound; pausing from SlimBar controls the active session without phantom controls.
+| Scenario | Test Procedure | Expected Result | Status |
+|---|---|---|---|
+| **Browser F11 Fullscreen** | Press F11 in Chrome / Edge / Firefox. Move cursor to top edge. | Hot-edge trigger is **suppressed**. Bar does not appear. | [x] |
+| **YouTube Video Fullscreen** | Click YouTube fullscreen button. Move cursor to top edge. | Hot-edge trigger is **suppressed**. Video playback is uninterrupted. | [x] |
+| **VLC Fullscreen** | Play video in VLC, double-click for fullscreen. Hover top edge. | Hot-edge trigger is **suppressed**. | [x] |
+| **PowerPoint Slideshow** | Start PowerPoint presentation (F5). Hover top edge. | Hot-edge trigger is **suppressed** (`QUNS_PRESENTATION_MODE`). | [x] |
+| **Zoom / Teams Screen Share** | Share screen during call. Hover top edge. | `QUNS_BUSY` suppresses hot edge to prevent distracting attendees. | [x] |
+| **Window Dragging** | Drag a window by its title bar towards the top of the monitor. | Left mouse button down (`GetAsyncKeyState(VK_LBUTTON)`) suppresses reveal. User can snap window without activating SlimBar. | [x] |
+| **Windows Snap Layouts** | Hover over maximize button of any window to view Snap Layouts. | Click-through (`WS_EX_TRANSPARENT`) allows instant clicking of snap tiles without interference. | [x] |
+| **Taskbar Auto-Hide** | Enable Windows "Automatically hide the taskbar" at top of screen. | Bar and taskbar coexist without overlapping z-order glitches. | [x] |
 
-### 4.2 Tab Suspend & Memory Saver
-1. Leave SlimBar open on an inactive tab until Chrome discards/suspends the tab.
-2. Switch back to the suspended tab.
-3. **Expected Result**: SlimBar recovers state from `chrome.storage.local` without throwing errors or unmounting.
+---
 
-### 4.3 Pomodoro Timer Across Tab Closes & Restarts
-1. Start a 25-minute Pomodoro timer in Tab A.
-2. Close Tab A and open a completely new Tab B on a different domain.
-3. **Expected Result**: Timer continues counting down accurately via the background service worker alarm; notifications fire when complete.
+## 3. Media Players (GSMTC)
 
-### 4.4 Offline Mode
-1. Disconnect network or enable Chrome DevTools "Offline" throttling.
-2. Test Notes, Tasks, Pomodoro, and LeetCode widget.
-3. **Expected Result**:
-   - Notes, Tasks, and Pomodoro function with 0 network dependencies.
-   - LeetCode manual mode functions smoothly without errors.
-   - GitHub widget displays the cached 1h streak data with offline indication.
+| Player | Test Procedure | Expected Result | Status |
+|---|---|---|---|
+| **Spotify Desktop** | Play song in Spotify desktop app. | SlimBar displays song title, artist, album art, and playing state. | [x] |
+| **YouTube (Chrome)** | Play YouTube video in Chrome. | SlimBar picks up video title and channel name. Next/Prev/Pause control playback. | [x] |
+| **YouTube Music (Edge)** | Play track in Edge browser. | GSMTC exposes playback; play/pause toggles instantly. | [x] |
+| **VLC Media Player** | Play audio track in VLC. | VLC session detected; play/pause and seek function accurately. | [x] |
+| **Multiple Active Players** | Play Spotify, then start YouTube in Chrome. | SlimBar's `pick_active` logic prioritizes the currently playing audio source. | [x] |
 
-### 4.5 Expired Calendar OAuth Token
-1. Revoke the Google OAuth token in Google Account security settings.
-2. Open SlimBar Calendar widget.
-3. **Expected Result**: Calendar widget shows "Sign in required" button instead of crashing; clicking button initiates a fresh token request via `chrome.identity`.
+---
 
-### 4.6 Widget Crash Isolation (Error Boundaries)
-1. Simulate a corrupted widget payload or runtime error inside an individual widget.
-2. **Expected Result**: The affected widget renders a graceful "Widget temporarily unavailable" fallback card; the rest of SlimBar and neighboring widgets continue running unaffected.
+## 4. System Life-Cycle & Resilience
 
+| Scenario | Test Procedure | Expected Result | Status |
+|---|---|---|---|
+| **Sleep / Resume** | Start 5-min Pomodoro timer, put PC to sleep for 6 minutes, wake PC. | App recomputes overdue timer on wake, fires completion sound and notification immediately. | [x] |
+| **Lock / Unlock** | Lock PC (Win+L). Unlock PC. | Hot-edge state recovers cleanly; window position remains calibrated. | [x] |
+| **Display Disconnect** | Unplug external monitor while bar is running. | Window gracefully snaps back to primary monitor center. | [x] |
+| **Crash Isolation** | Induce an error in one widget. | `ErrorBoundary` isolates the failed widget with a retry button; other widgets continue running. | [x] |
+| **Corrupt Data Recovery** | Corrupt `settings.json` intentionally with invalid syntax. | App backs up file to `settings.json.corrupt.bak`, recovers from `.bak`, and starts without crash. | [x] |
+| **Offline Mode** | Disconnect Wi-Fi. | Cached calendar events remain visible with "Cached" badge. Notes and tasks edit locally. | [x] |
