@@ -2,7 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Privacy Policy" description="SlimBar privacy policy: local-first architecture, zero page content reading, and end-to-end encrypted sync.">
+<Layout title="Privacy Policy" description="SlimBar privacy policy: local-first desktop architecture, zero screen capture, Windows Credential Locker, and end-to-end encrypted sync.">
   <section style="padding: 60px 0;">
     <div class="container" style="max-width: 820px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 40px;">
       
@@ -11,82 +11,76 @@ import Layout from '../layouts/Layout.astro';
         ⚠️ <strong>Notice:</strong> This document is a draft prepared for operational guidance and compliance demonstration. Please have a qualified lawyer or legal counsel review prior to commercial launch.
       </div>
 
-      <h1 style="font-size: 2.4rem; font-weight: 800; margin-bottom: 8px;">SlimBar Privacy Policy</h1>
+      <h1 style="font-size: 2.4rem; font-weight: 800; margin-bottom: 8px;">SlimBar Desktop Privacy Policy</h1>
       <p style="color: var(--text-secondary); margin-bottom: 28px; font-size: 0.9rem;">
         Effective Date: November 2026 • Last updated: November 2026
       </p>
 
       <div style="display: flex; flex-direction: column; gap: 24px; font-size: 0.95rem; color: #cbd5e1; line-height: 1.7;">
         <p>
-          SlimBar (&quot;we&quot;, &quot;our&quot;, or &quot;the extension&quot;) is built around a foundational rule: <strong>Your personal browsing context and productivity data belong exclusively to you.</strong> We design our extension local-first so that your data never touches our servers unless explicitly encrypted by you.
+          SlimBar (&quot;we&quot;, &quot;our&quot;, or &quot;the application&quot;) is built around a foundational principle: <strong>Your personal desktop activity and productivity data belong exclusively to you.</strong> We design our application local-first so that your data never touches our servers unless explicitly encrypted by you.
         </p>
 
         <div>
           <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">1. Core Commitment: What We NEVER Collect</h2>
           <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px;">
-            <li><strong>Page Content:</strong> SlimBar never inspects, scans, reads, stores, or transmits the DOM content, form inputs, passwords, or personal text of the web pages you visit. The extension renders inside an isolated Shadow DOM container.</li>
-            <li><strong>Analytics &amp; Telemetry:</strong> We do not include third-party tracking scripts, Google Analytics, behavioral beacons, or advertising trackers.</li>
-            <li><strong>Browsing History:</strong> We do not track, record, or transmit your URL navigation history.</li>
+            <li><strong>Zero Screen Capture:</strong> SlimBar never takes screenshots, captures screen video, or monitors what other applications are showing.</li>
+            <li><strong>Zero Keystroke Logging:</strong> We do not monitor, intercept, or log global keystrokes or typing activity. Global shortcuts (<code style="color: #60a5fa;">Alt+S</code>) are registered solely via standard OS APIs.</li>
+            <li><strong>Zero Third-Party Telemetry:</strong> We do not include third-party tracking scripts, Google Analytics, behavioral beacons, or advertising trackers.</li>
+            <li><strong>Zero Window Content Scraping:</strong> SlimBar never inspects document contents or text in other running apps.</li>
           </ul>
         </div>
 
         <div>
-          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">2. Local-Only Media Observation</h2>
+          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">2. Windows Media Session (GSMTC)</h2>
           <p>
-            To enable universal media playback control across background tabs (such as YouTube, Spotify Web, or YouTube Music), SlimBar observes standard HTML5 audio/video elements and <code style="color: #60a5fa;">navigator.mediaSession</code> metadata (track title, artist name, and album artwork). This data stays 100% in local browser memory and extension messaging; it is <strong>never transmitted to any remote server</strong>.
+            To provide universal playback controls across background applications (such as Spotify Desktop, YouTube in Chrome/Edge, or VLC), SlimBar queries the Windows Global System Media Transport Controls (GSMTC) API. This data (playback status, track title, artist, and album art) is kept exclusively in volatile local memory to render the media widget on the bar. <strong>Track titles and artist names are never logged to disk or transmitted to our servers.</strong>
           </p>
         </div>
 
         <div>
-          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">3. Tasks, Notes, and Habit Counters</h2>
+          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">3. Local File Storage &amp; Windows Credential Locker</h2>
           <p>
-            Your task items, scratchpad notes, Pomodoro focus intervals, custom counters, and countdown dates are stored exclusively in your browser&#39;s <code style="color: #60a5fa;">chrome.storage.local</code>. This data never leaves your device unless you choose to enable Pro Cloud Sync.
+            Your tasks, notes scratchpad, Pomodoro statistics, and custom counters are saved locally in <code style="color: #60a5fa;">%LOCALAPPDATA%\SlimBar\data\</code> using atomic writes with corruption recovery.
+          </p>
+          <p style="margin-top: 8px;">
+            Authentication tokens (Google OAuth refresh tokens and GitHub tokens) are stored exclusively in the <strong>Windows Credential Manager</strong> using DPAPI encryption. Tokens are never saved in plaintext files.
           </p>
         </div>
 
         <div>
           <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">4. Google Calendar Integration &amp; Limited Use Policy</h2>
           <p>
-            If you connect Google Calendar, SlimBar requests read-only calendar scope (<code style="color: #60a5fa;">https://www.googleapis.com/auth/calendar.readonly</code>). 
+            If you connect Google Calendar, SlimBar requests read-only calendar scope (<code style="color: #60a5fa;">https://www.googleapis.com/auth/calendar.events.readonly</code>). 
           </p>
           <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
-            <li>Event titles, start/end times, and meeting links are fetched directly from Google&#39;s API to your browser and cached locally for offline view.</li>
-            <li><strong>Limited Use Compliance:</strong> SlimBar&#39;s use and transfer to any other app of information received from Google APIs will adhere to <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
+            <li>Event titles, start/end times, and meeting links are fetched directly from Google&#39;s API to your PC and cached locally for offline view.</li>
+            <li><strong>Limited Use Compliance:</strong> SlimBar&#39;s use and transfer to any other app of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
             <li>Google calendar data is never used for advertising, nor is it transferred to our servers or third parties.</li>
           </ul>
         </div>
 
         <div>
-          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">5. Developer Widgets (GitHub &amp; LeetCode)</h2>
-          <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 8px;">
-            <li><strong>GitHub Activity:</strong> Operates on an optional permission model. When enabled, the browser prompts for <code style="color: #60a5fa;">https://api.github.com/*</code>. Only public contribution days are queried. Any optional read-only personal access token is stored locally in <code style="color: #60a5fa;">chrome.storage.local</code> and sent only to GitHub directly.</li>
-            <li><strong>LeetCode Tracker:</strong> Operates primarily as an offline manual counter with no network connectivity required. Any experimental public statistic fetching runs purely client-side and fails silently back to manual mode.</li>
-          </ul>
-        </div>
-
-        <div>
-          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">6. Opt-In Anonymous Telemetry (What We Collect)</h2>
+          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">5. Opt-In Anonymous Telemetry (OFF by Default)</h2>
           <p>
-            SlimBar includes an optional, privacy-respecting measurement mechanism designed strictly to help us understand product stability without invading your privacy:
+            SlimBar includes an optional, privacy-respecting measurement mechanism:
           </p>
           <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
-            <li><strong>Disabled by Default:</strong> Anonymous telemetry is strictly opt-in and is OFF by default. It can be toggled on or off at any time in Settings.</li>
-            <li><strong>Aggregate Counts Only:</strong> When enabled, SlimBar sends a daily batched report containing only integer counts: <code style="color: #60a5fa;">bar_expands</code>, widget usage counts, and extension version.</li>
-            <li><strong>Zero Identifiers:</strong> We do NOT collect or store any user ID, device ID, install ID, or cookies. Each report is grouped into a random daily UTC bucket (<code style="color: #60a5fa;">YYYY-MM-DD</code>).</li>
-            <li><strong>Zero Browsing or Page Data:</strong> We NEVER inspect, track, or transmit the URLs or content of any website you visit.</li>
-            <li><strong>IP Stripped at Edge:</strong> Request IP addresses are discarded at Cloudflare edge routers and are never logged or stored in our database.</li>
-            <li><strong>No Third-Party Analytics SDKs:</strong> We do not load Google Analytics, Mixpanel, Amplitude, or any third-party tracking scripts.</li>
+            <li><strong>Disabled by Default:</strong> Anonymous telemetry is strictly opt-in and is OFF by default. It can be toggled in Settings.</li>
+            <li><strong>Aggregate Counts Only:</strong> When enabled, SlimBar sends daily integer counts: <code style="color: #60a5fa;">bar_reveals</code>, widget interaction counts, and app version.</li>
+            <li><strong>Zero Identifiers:</strong> We do NOT collect or store machine GUIDs, hardware IDs, or cookies.</li>
+            <li><strong>IP Discarded:</strong> Request IP addresses are discarded at Cloudflare edge routers and are never logged or stored.</li>
           </ul>
         </div>
 
         <div>
-          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">7. SlimBar Pro &amp; End-to-End Encrypted Cloud Sync</h2>
+          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">6. SlimBar Pro &amp; End-to-End Encrypted Cloud Sync</h2>
           <p>
             For users who subscribe to SlimBar Pro:
           </p>
           <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
-            <li><strong>License Server:</strong> Our Cloudflare Worker API stores only a cryptographic hash (<code style="color: #60a5fa;">SHA-256</code>) of your license key, your billing email address, and an anonymous device identifier (<code style="color: #60a5fa;">instanceId</code>) to enforce the 3-device limit. The plaintext key is never stored.</li>
-            <li><strong>Zero-Knowledge Cloud Sync:</strong> Synced profiles, layout settings, and counters are encrypted <strong>client-side in your browser</strong> using AES-GCM-256 with a key derived from your sync passphrase (PBKDF2 SHA-256 with 310,000 iterations). Our servers receive and store only opaque ciphertext and initialization vectors. We cannot decrypt or view your synced data.</li>
+            <li><strong>License Server:</strong> Our Cloudflare Worker API stores only a cryptographic hash (<code style="color: #60a5fa;">SHA-256</code>) of your license key, your billing email address, and an anonymous device identifier (<code style="color: #60a5fa;">instanceId</code>) to enforce the 3-device limit. Plaintext keys are never stored.</li>
+            <li><strong>Zero-Knowledge Cloud Sync:</strong> Synced profiles, layout settings, and counters are encrypted <strong>client-side on your PC</strong> using AES-GCM-256 with a key derived from your passphrase (PBKDF2 SHA-256 with 310,000 iterations). Our servers receive and store only opaque ciphertext. We cannot decrypt or view your synced data.</li>
           </ul>
         </div>
 
@@ -96,19 +90,12 @@ import Layout from '../layouts/Layout.astro';
             You have full control over your data:
           </p>
           <ul style="padding-left: 20px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
-            <li>To delete all locally stored data, right-click the SlimBar extension in Chrome and select <strong>Remove from Chrome</strong>, or click &quot;Reset All Data&quot; in the extension Options page.</li>
+            <li>To delete all locally stored data, open SlimBar &gt; Settings &gt; Advanced and click <strong>&quot;Delete All My Data&quot;</strong>. This purges all JSON files and credential vault items.</li>
             <li>To delete your Pro license account or Cloud Sync blobs from our servers, email <strong>privacy@slimbar.dev</strong>. All associated records will be purged within 48 hours.</li>
           </ul>
         </div>
-
-        <div>
-          <h2 style="color: #fff; font-size: 1.3rem; margin-bottom: 8px;">8. Contact Us</h2>
-          <p>
-            If you have questions regarding this Privacy Policy, please contact our data protection team at <strong>privacy@slimbar.dev</strong>.
-          </p>
-        </div>
-
       </div>
+
     </div>
   </section>
 </Layout>

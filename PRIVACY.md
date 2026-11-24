@@ -1,70 +1,83 @@
-# SlimBar Privacy Policy
+# SlimBar Desktop Privacy Policy
 
 **Effective Date:** November 2026  
 **Last Updated:** November 2026
 
-SlimBar ("we", "our", or "the extension") is developed with a strict **Privacy-First** architecture. We believe personal productivity data belongs entirely to the user.
+SlimBar ("we", "our", or "the application") is a native desktop application engineered with a strict **Privacy-First** architecture. We believe that your personal desktop activity, media choices, calendar events, and productivity notes belong entirely and exclusively to you.
 
 ---
 
 ## 1. Core Commitment: What We NEVER Collect
 
-- **Page Content**: SlimBar never inspects, scans, reads, stores, or transmits the DOM content, text, passwords, forms, or browsing activity of the web pages you visit.
-- **Analytics & Tracking**: We do not include third-party tracking scripts, Google Analytics, telemetry beacons, or advertising trackers.
-- **Browsing History**: We do not store or transmit your browsing history.
+- **Zero Screen Recording / Screenshots**: SlimBar never takes screenshots, captures video of your screen, or inspects the visual output of any window or application.
+- **Zero Keystroke / Input Logging**: We do not monitor, intercept, or log global keystrokes or typing activity. Hotkeys (`Alt+S`) are handled purely via standard OS shortcut registration to toggle the bar.
+- **Zero Third-Party Telemetry**: We do not bundle Google Analytics, Mixpanel, Sentry, Segment, or any commercial telemetry or ad-tracking SDKs.
+- **Zero Window Content Scraping**: SlimBar does not inspect the document contents, web pages, or data displayed within other running applications.
 
 ---
 
 ## 2. Data We Process and How It Is Handled
 
-### 2.1 Media Control (Local Only)
-To allow you to control audio and video playing in background tabs (such as YouTube, Spotify Web, or YouTube Music), SlimBar detects playback state and reads:
-- Track title, artist name, album artwork URL, and duration/current playback position from `navigator.mediaSession` or media elements.
-- **Handling**: This metadata stays 100% in local memory and Chrome extension messaging. It is **never transmitted to any remote server**.
+### 2.1 Windows Media Session (GSMTC)
+To provide universal media controls (play, pause, next, previous) for music and podcasts, SlimBar queries the Windows Global System Media Transport Controls (GSMTC) API:
+- **Data Accessed**: Active playback state (`Playing`, `Paused`), track title, artist name, and album artwork thumbnail.
+- **Usage & Handling**: This information is processed exclusively in volatile local memory to render the media playback widget on the bar.
+- **Guarantee**: Track titles, artist names, and playback history are **NEVER logged to disk, transmitted to our servers, or shared with third parties**.
 
-### 2.2 Tasks, Notes, and Habits (Local Storage)
-- Your tasks, notes scratchpad, Pomodoro statistics, and custom counters are stored exclusively in your browser's `chrome.storage.local`.
-- This data remains strictly on your device.
+### 2.2 Local File Storage
+Your productivity data is saved locally on your computer inside your user profile directory:  
+`%LOCALAPPDATA%\SlimBar\data\` (Windows)
+- Files include: `settings.json`, `layout.json`, `tasks.json`, `notes.json`, `pomodoro.json`, `counters.json`, and `calendar-cache.json`.
+- **Atomic Operations & Corruption Recovery**: Writes are performed atomically using temporary files and safe renames, with automatic `.bak` backups. Data never leaves your machine unless you explicitly enable Pro Cloud Sync.
 
-### 2.3 Google Calendar Integration (Read-Only)
-- If you connect Google Calendar, SlimBar requests read-only calendar access (`https://www.googleapis.com/auth/calendar.events.readonly`).
-- **Use of Data**: Event summaries, start/end times, and meeting links are fetched directly from Google's API to your local browser session to show your upcoming events.
-- **Google API Services User Data Policy Compliance**: SlimBar's use and transfer of information received from Google APIs adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the **Limited Use** requirements. Your calendar data is never used for advertising, nor is it transferred to our servers or third parties.
+### 2.3 Windows Credential Locker (Secrets)
+Authentication credentials—specifically Google OAuth refresh tokens and optional GitHub Personal Access Tokens—are stored exclusively in the **Windows Credential Manager** via the OS `keyring` service under `com.slimbar.app`:
+- Tokens are encrypted at rest using Windows DPAPI (Data Protection API) tied to your Windows user account.
+- Secrets are **never written to plaintext JSON files** or logs.
 
-### 2.4 Developer Widgets (LeetCode & GitHub)
-- **Optional Host Permission (`api.github.com`)**: When you opt-in to enable the GitHub activity widget, SlimBar prompts for on-demand optional host permission to contact `https://api.github.com/*`. This keeps base extension install permissions minimal.
-- **GitHub Data**: Only public contribution days and public activity events are fetched directly to calculate activity streaks and total contributions. If an optional user-provided personal access token is configured for GraphQL access, it is stored strictly in your browser's local storage (`chrome.storage.local`) and never transmitted anywhere other than directly to `api.github.com`.
-- **LeetCode Tracker**: Operates as a 100% offline manual counter with no network calls required. If optional experimental auto-sync is enabled, public statistics are queried client-side and fail silently back to manual mode if unavailable.
+### 2.4 Google Calendar Integration & Limited Use Compliance
+If you optionally connect Google Calendar:
+- **Authentication**: SlimBar uses PKCE OAuth 2.0 with a temporary localhost loopback server (`127.0.0.1`).
+- **Scope**: Requests read-only access to calendar events (`https://www.googleapis.com/auth/calendar.events.readonly`).
+- **Data Use**: Event summaries, start/end timestamps, and meeting URLs are fetched directly from Google's API to your local PC to display upcoming schedule reminders.
+- **Google API Services User Data Policy Compliance**: SlimBar's use and transfer of information received from Google APIs adhere strictly to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the **Limited Use** requirements:
+  - Calendar data is never used to serve advertisements.
+  - Calendar data is never transferred to external servers or sold to third parties.
+  - Human beings do not read your calendar events.
 
-### 2.5 Opt-In Anonymous Telemetry (What We Collect)
-- **Strictly Opt-In (OFF by Default)**: SlimBar does not send any telemetry unless you explicitly toggle it on in Settings or during onboarding.
-- **Aggregate Counts Only**: When enabled, SlimBar sends a daily batched payload containing only coarse counters: `bar_expands` count, widget usage count, and extension version.
-- **Zero Identifiers**: No user IDs, installation IDs, machine IDs, or cookies are collected or stored.
-- **Zero Browsing History / Zero Page URLs**: Visited websites, tab titles, and page content are NEVER inspected, logged, or transmitted.
-- **IP Stripped at Edge**: Request IP addresses are dropped immediately by Cloudflare edge routers and are never stored in our database.
-- **No Third-Party Analytics SDKs**: We do not load Google Analytics, Mixpanel, Amplitude, or any third-party tracking scripts.
+### 2.5 Developer Widgets (GitHub & LeetCode)
+- **GitHub Widget**: Queries public contributions from `https://api.github.com/` to calculate activity streaks. If an optional GitHub token is configured, it is stored in the Windows Credential Manager and transmitted solely to GitHub's official API.
+- **LeetCode Tracker**: Operates as an offline manual counter with zero network requests. Any optional public username queries are conducted client-side directly from your machine.
 
----
-
-## 3. SlimBar Pro (Paid Features & Cloud Sync)
-
-For users who optionally subscribe to SlimBar Pro:
-- **License Keys & Activation**: We verify your license key against our Cloudflare Worker API. We store a cryptographic hash (`SHA-256`) of your license key, your billing email address, and an anonymous device identifier (`instanceId`) to enforce device limits (up to 3 devices).
-- **End-to-End Encrypted Cloud Sync**: When layout or profile sync is enabled in Pro, your data is encrypted **client-side in your browser** using AES-GCM-256 before transmission. Our servers receive and store only opaque ciphertext, initialization vectors (IV), and salt. We cannot read your synced tasks or settings.
-
----
-
-## 4. Third-Party Processors
-
-- **Lemon Squeezy**: Handles subscription payments and invoices acting as the Merchant of Record. Payment information (such as credit card numbers) is handled directly by Lemon Squeezy and never touches SlimBar servers.
-- **Resend**: Sends transactional emails (license keys and waitlist confirmations).
+### 2.6 Opt-In Anonymous Telemetry (OFF by Default)
+SlimBar includes a strictly privacy-respecting product measurement feature:
+- **Disabled by Default**: Telemetry is completely disabled unless you explicitly opt in during onboarding or in Settings.
+- **Coarse Aggregate Counters Only**: When enabled, the app sends a batched report containing only integer counts: `bar_reveals`, widget click counts, and app version.
+- **Zero Identifiers**: No machine GUIDs, hardware serial numbers, MAC addresses, IP addresses, or user identifiers are collected.
+- **Network Privacy**: IP addresses are stripped at the Cloudflare edge network and are never recorded in our database.
 
 ---
 
-## 5. Contact & Data Deletion
+## 3. SlimBar Pro & End-to-End Encrypted Cloud Sync
 
-You can completely remove all locally stored data at any time by right-clicking the SlimBar extension icon in Chrome and selecting **Remove from Chrome**, or by clicking "Reset All Data" in the SlimBar options page.
+For users who subscribe to SlimBar Pro:
+- **License Validation**: We verify your license key against our Cloudflare Worker API. We store a cryptographic hash (`SHA-256`) of your license key, your billing email address, and an anonymous device identifier (`instanceId`) to enforce the 3-device limit. The plaintext key is never stored on our servers.
+- **Zero-Knowledge Cloud Sync**: When layout and profile sync is enabled, your data is encrypted **client-side on your PC** using AES-GCM-256 with a key derived from your sync passphrase (PBKDF2 SHA-256 with 310,000 iterations) before transmission. Our servers receive and store only opaque ciphertext and initialization vectors. We have no master keys and cannot decrypt your synced data.
 
-If you have questions regarding this Privacy Policy or wish to request deletion of your license activation record, contact us at:  
-**support@slimbar.dev**
+---
 
+## 4. Third-Party Service Providers
+
+- **Lemon Squeezy**: Acts as Merchant of Record for subscription billing and invoicing. Payment details (credit cards, PayPal) are processed directly by Lemon Squeezy and never touch SlimBar servers.
+- **Resend**: Delivers transactional emails (such as license key delivery and waitlist notifications).
+
+---
+
+## 5. User Data Control & Deletion
+
+You have absolute sovereignty over your data:
+1. **Delete All My Data**: Open SlimBar > **Settings > Advanced > "Delete All My Data"**. This instantly wipes all local JSON data files and removes all stored tokens from the Windows Credential Locker.
+2. **Uninstalling**: Uninstalling SlimBar via Windows "Installed apps" cleanly removes application binaries and autostart registry entries.
+3. **Cloud License Record Deletion**: To request deletion of your license activation hash or cloud sync records from our servers, email:  
+   **privacy@slimbar.dev**  
+   All matching records are permanently purged within 48 hours.
