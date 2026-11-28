@@ -143,3 +143,4 @@ SlimBar includes a background auto-sync script (`autopush.py`) that monitors the
 ## License
 
 MIT License. Designed with privacy and performance at its core.
+<!-- auto-sync test: verified -->
