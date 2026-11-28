@@ -13,7 +13,7 @@ build/
 .wrangler/
 .mf/
 
-# Environment and secrets
+# Environment, secrets, and keys
 .env
 .env.*
 !.env.example
@@ -21,6 +21,18 @@ build/
 .dev.vars.*
 *.pem
 *.key
+*.cert
+*.secret
+*.token
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
 
 # Logs
 npm-debug.log*
@@ -31,7 +43,13 @@ pnpm-debug.log*
 
 # OS & Editor
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
+[Dd]esktop.ini
 .idea/
 .vscode/
 *.swp
@@ -49,4 +67,3 @@ test-results/
 # Rust / Tauri
 target/
 src-tauri/target/
-
