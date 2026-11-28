@@ -51,7 +51,8 @@ ehthumbs.db
 Thumbs.db
 [Dd]esktop.ini
 .idea/
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 *.swp
 *.swo
 *.csv

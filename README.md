@@ -123,6 +123,23 @@ cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 
 ---
 
+## Automatic GitHub Sync
+
+SlimBar includes a background auto-sync script (`autopush.py`) that monitors the project directory for changes, debounces modifications for 10 seconds, scans for accidental secrets, and automatically commits and pushes to `origin/main`.
+
+### How to Start
+- **Automatic (VS Code)**: Configured via `.vscode/tasks.json` to start automatically when the folder opens in VS Code (allow automatic tasks if prompted).
+- **Manual (Terminal)**:
+  ```powershell
+  python autopush.py
+  ```
+
+### How to Stop
+- **In VS Code**: Switch to the **Terminal** panel, select the **Auto Git Sync** task terminal, and press `Ctrl + C` or click the trash can icon.
+- **In Terminal**: Press `Ctrl + C` to stop the script.
+
+---
+
 ## License
 
 MIT License. Designed with privacy and performance at its core.
