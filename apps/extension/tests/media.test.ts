@@ -94,15 +94,17 @@ describe('Media Detection in Current Tab', () => {
       })
     );
 
-    // Dispatch bridge message from MAIN world
+    // Dispatch hardened bridge message from MAIN world
     window.dispatchEvent(
       new MessageEvent('message', {
         data: {
-          source: 'slimbar-bridge',
+          namespace: 'slimbar:media-bridge:v1',
+          type: 'MEDIA_SESSION_UPDATE',
           title: 'New Track Title',
           artist: 'Test Artist',
           artwork: 'https://example.com/art.jpg',
         },
+        origin: window.location.origin,
         source: window,
       })
     );
@@ -114,6 +116,83 @@ describe('Media Detection in Current Tab', () => {
           title: 'New Track Title',
           artist: 'Test Artist',
           artwork: 'https://example.com/art.jpg',
+        }),
+      })
+    );
+  });
+
+  it('ignores malformed/spoofed bridge postMessages and strips unsafe artwork URLs', () => {
+    const video = document.createElement('video');
+    Object.defineProperty(video, 'duration', { value: 120, writable: true });
+    Object.defineProperty(video, 'paused', { value: false, writable: true });
+    Object.defineProperty(video, 'ended', { value: false, writable: true });
+    Object.defineProperty(video, 'readyState', { value: 4, writable: true });
+    document.body.appendChild(video);
+
+    document.title = 'Safe Fallback Title';
+    initMediaDetection();
+    sendMessageMock.mockClear();
+
+    // 1. Legacy/wrong namespace spoof -> ignored silently
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { source: 'slimbar-bridge', title: 'Spoofed', artist: 'Evil', artwork: 'https://evil.com/x.png' },
+        source: window,
+      })
+    );
+
+    // 2. Wrong source window -> ignored silently
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          namespace: 'slimbar:media-bridge:v1',
+          type: 'MEDIA_SESSION_UPDATE',
+          title: 'From Iframe',
+          artist: 'Bad',
+          artwork: 'https://example.com/x.png',
+        },
+        source: null,
+      })
+    );
+
+    // 3. Invalid field types -> ignored silently
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          namespace: 'slimbar:media-bridge:v1',
+          type: 'MEDIA_SESSION_UPDATE',
+          title: { toString: 'bad' },
+          artist: 123,
+          artwork: 'https://example.com/x.png',
+        },
+        source: window,
+      })
+    );
+
+    expect(sendMessageMock).not.toHaveBeenCalled();
+
+    // 4. Valid message with unsafe javascript: artwork URL -> artwork stripped to null
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          namespace: 'slimbar:media-bridge:v1',
+          type: 'MEDIA_SESSION_UPDATE',
+          title: 'Clean Title',
+          artist: 'Clean Artist',
+          artwork: 'javascript:alert(1)',
+        },
+        origin: window.location.origin,
+        source: window,
+      })
+    );
+
+    expect(sendMessageMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'MEDIA_UPDATE',
+        state: expect.objectContaining({
+          title: 'Clean Title',
+          artist: 'Clean Artist',
+          artwork: null,
         }),
       })
     );

@@ -1,4 +1,5 @@
 import { CalendarCache, CalendarEvent } from '@slimbar/shared';
+import { getManifestOAuthClientId, isGoogleClientIdConfigured } from '../config/oauth';
 import { clearCalendarCache, setCalendarCache } from './storage';
 
 declare const browser: any;
@@ -17,6 +18,12 @@ const getIdentityApi = () => {
  * Retrieves OAuth token via browser/chrome.identity.getAuthToken.
  */
 export async function getToken(interactive: boolean = false): Promise<string | null> {
+  if (typeof chrome !== 'undefined' && typeof chrome.runtime?.getManifest === 'function') {
+    if (!isGoogleClientIdConfigured(getManifestOAuthClientId())) {
+      return null;
+    }
+  }
+
   const identity = getIdentityApi();
   if (!identity || !identity.getAuthToken) {
     return null;

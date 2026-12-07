@@ -29,6 +29,8 @@ export * from './lib/metrics';
 export * from './lib/review';
 export { setActiveStoragePort, getActiveStoragePort } from './lib/storage';
 export { setActiveSchedulerPort, getActiveSchedulerPort } from './lib/alarms';
+export { setActiveAuthPort, getActiveAuthPort } from './lib/calendar';
+export { setActiveHttpPort, getActiveHttpPort } from './lib/http';
 export * as tasksLib from './lib/tasks';
 export * as pomodoroLib from './lib/pomodoro';
 export * as countersLib from './lib/counters';

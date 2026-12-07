@@ -179,37 +179,18 @@ export const mockIdentity = {
   },
 };
 
-// Permissions mock
-const grantedOrigins = new Set<string>(['https://api.github.com/*']);
-export const mockPermissions = {
-  contains: vi.fn(async (details: any) => {
-    if (details?.origins) {
-      return details.origins.every((o: string) => grantedOrigins.has(o));
-    }
-    return true;
-  }),
-  request: vi.fn(async (details: any) => {
-    if (details?.origins) {
-      details.origins.forEach((o: string) => grantedOrigins.add(o));
-    }
-    return true;
-  }),
-  remove: vi.fn(async (details: any) => {
-    if (details?.origins) {
-      details.origins.forEach((o: string) => grantedOrigins.delete(o));
-    }
-    return true;
-  }),
-  setGranted: (origin: string, granted: boolean) => {
-    if (granted) grantedOrigins.add(origin);
-    else grantedOrigins.delete(origin);
-  },
-};
-
 export const mockBrowser: any = {
   runtime: {
     id: 'test-extension-id',
     getURL: (path: string) => `chrome-extension://test-extension-id/${path}`,
+    getManifest: vi.fn(() => ({
+      manifest_version: 3,
+      version: '1.0.0',
+      oauth2: {
+        client_id: 'test-configured-client.apps.googleusercontent.com',
+        scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
+      },
+    })),
     sendMessage: vi.fn(async (msg: any) => {
       for (const fn of messageListeners) {
         fn(msg, {}, () => {});
@@ -234,7 +215,6 @@ export const mockBrowser: any = {
   offscreen: mockOffscreen,
   commands: mockCommands,
   identity: mockIdentity,
-  permissions: mockPermissions,
   tabs: {
     query: vi.fn(async () => [{ id: 1, active: true, currentWindow: true }]),
     get: vi.fn(async (id: number) => ({ id, windowId: 1, active: true })),

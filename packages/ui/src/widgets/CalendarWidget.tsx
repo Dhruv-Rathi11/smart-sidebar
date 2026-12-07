@@ -1,13 +1,14 @@
 import { useEffect, useState, useMemo } from 'preact/hooks';
 import { CalendarCache, CalendarEvent } from '@slimbar/shared';
 import { getCalendarCache, watchCalendarCache } from '../lib/storage';
-import { disconnectCalendar, fetchTodayEvents, getNextEvent, getToken, NextEventInfo } from '../lib/calendar';
+import { disconnectCalendar, fetchTodayEvents, getActiveAuthPort, getNextEvent, getToken, NextEventInfo } from '../lib/calendar';
 import { WidgetProps } from '../registry/types';
 
 export function CalendarWidget({ size = 'compact' }: WidgetProps) {
   const [cache, setCache] = useState<CalendarCache>({ fetchedAt: 0, events: [] });
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isConfigured, setIsConfigured] = useState<boolean>(true);
   const [nowMs, setNowMs] = useState<number>(Date.now());
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -16,6 +17,15 @@ export function CalendarWidget({ size = 'compact' }: WidgetProps) {
   // Load from local storage cache & live watch
   useEffect(() => {
     let isMounted = true;
+
+    const authPort = getActiveAuthPort();
+    if (typeof authPort.isConfigured === 'function') {
+      Promise.resolve(authPort.isConfigured())
+        .then((configured) => {
+          if (isMounted) setIsConfigured(Boolean(configured));
+        })
+        .catch(() => {});
+    }
 
     getCalendarCache().then((cached) => {
       if (isMounted && cached) {
@@ -58,6 +68,16 @@ export function CalendarWidget({ size = 'compact' }: WidgetProps) {
   }, [cache.events, nowMs]);
 
   const handleConnect = async () => {
+    const authPort = getActiveAuthPort();
+    if (typeof authPort.isConfigured === 'function') {
+      const configured = await Promise.resolve(authPort.isConfigured()).catch(() => false);
+      if (!configured) {
+        setIsConfigured(false);
+        setErrorMsg(null);
+        return;
+      }
+    }
+
     setLoading(true);
     setErrorMsg(null);
     try {
@@ -66,10 +86,21 @@ export function CalendarWidget({ size = 'compact' }: WidgetProps) {
         const events = await fetchTodayEvents(token);
         setCache({ fetchedAt: Date.now(), events });
       } else {
-        setErrorMsg('Authorization was cancelled or denied.');
+        setErrorMsg('Authorization was cancelled or failed.');
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to connect Google Calendar.');
+      const msg = String(err?.message || '');
+      if (
+        msg === 'CALENDAR_NOT_CONFIGURED' ||
+        msg.toLowerCase().includes('oauth2') ||
+        msg.toLowerCase().includes('client_id') ||
+        msg.toLowerCase().includes('bad client id')
+      ) {
+        setIsConfigured(false);
+        setErrorMsg(null);
+      } else {
+        setErrorMsg(msg || 'Failed to connect Google Calendar.');
+      }
     } finally {
       setLoading(false);
     }
@@ -149,7 +180,11 @@ export function CalendarWidget({ size = 'compact' }: WidgetProps) {
           fontSize: '12px',
         }}
       >
-        {!isConnected ? (
+        {!isConfigured ? (
+          <span style={{ color: 'var(--fg-muted, #94a3b8)', fontSize: '11px' }}>
+            Calendar not configured
+          </span>
+        ) : !isConnected ? (
           <span style={{ color: 'var(--fg-muted, #94a3b8)', fontSize: '11px' }}>
             Calendar not connected
           </span>
@@ -207,8 +242,28 @@ export function CalendarWidget({ size = 'compact' }: WidgetProps) {
   // Expanded view
   return (
     <div class="sb-calendar-expanded" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      {/* State 1: Not connected */}
-      {!isConnected ? (
+      {/* State 0: Not configured (placeholder OAuth client ID) */}
+      {!isConfigured && !isConnected ? (
+        <div
+          class="sb-calendar-not-configured"
+          style={{
+            textAlign: 'center',
+            padding: '16px 8px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          <div style={{ fontSize: '26px' }}>📅</div>
+          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--fg, #f8fafc)' }}>
+            Calendar not configured
+          </div>
+          <p style={{ fontSize: '11px', color: 'var(--fg-muted, #94a3b8)', margin: 0, maxWidth: '240px' }}>
+            Google OAuth is not configured in this build. Follow the setup guide in <code>SETUP.md</code> to add your Google Cloud Client ID.
+          </p>
+        </div>
+      ) : !isConnected ? (
         <div
           class="sb-calendar-not-connected"
           style={{

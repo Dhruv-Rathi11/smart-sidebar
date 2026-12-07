@@ -33,7 +33,6 @@ import {
   WidgetDef,
 } from '../../registry';
 import {
-  requestGitHubPermission,
   activateLicense,
   deactivateLicense,
   isPro,
@@ -235,14 +234,6 @@ function OptionsApp() {
     if (!prof) return;
 
     const currentEnabled = prof.enabled[widgetId] ?? false;
-
-    // Prompt for optional permission on enabling GitHub
-    if (widgetId === 'dev-github' && !currentEnabled) {
-      const granted = await requestGitHubPermission();
-      if (!granted) {
-        return;
-      }
-    }
 
     const currentOrder = prof.order || [];
     const newOrder = currentOrder.includes(widgetId) ? currentOrder : [...currentOrder, widgetId];
@@ -736,7 +727,10 @@ function OptionsApp() {
             <div style={{ fontWeight: 600, marginBottom: '6px' }}>Keyboard Shortcuts</div>
             <div style={{ color: '#94a3b8', fontSize: '12px' }}>
               Toggle Bar: <kbd style={{ background: '#0f172a', padding: '2px 6px', borderRadius: '4px', border: '1px solid #475569' }}>Alt+S</kbd> &nbsp;|&nbsp;
-              Play/Pause Media: <kbd style={{ background: '#0f172a', padding: '2px 6px', borderRadius: '4px', border: '1px solid #475569' }}>Alt+P</kbd>
+              Start/Stop Pomodoro: <kbd style={{ background: '#0f172a', padding: '2px 6px', borderRadius: '4px', border: '1px solid #475569' }}>Alt+Shift+P</kbd>
+            </div>
+            <div style={{ color: '#64748b', fontSize: '11px', marginTop: '6px' }}>
+              Customize these shortcuts anytime at <code>chrome://extensions/shortcuts</code>.
             </div>
           </div>
 

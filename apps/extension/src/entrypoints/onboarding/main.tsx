@@ -166,6 +166,8 @@ function OnboardingApp() {
       if (res?.success) {
         setCalendarConnected(true);
         setSelectedWidgets((prev) => ({ ...prev, calendar: true }));
+      } else if (res?.notConfigured) {
+        setCalendarError('Calendar not configured in this build. See SETUP.md to add a Google OAuth Client ID.');
       } else {
         setCalendarError(res?.error || 'Calendar authorization was cancelled or failed.');
       }

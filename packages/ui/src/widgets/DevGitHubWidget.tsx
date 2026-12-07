@@ -2,8 +2,6 @@ import { useEffect, useState } from 'preact/hooks';
 import { WidgetProps } from '../registry/types';
 import {
   getGitHubStats,
-  hasGitHubPermission,
-  requestGitHubPermission,
   GitHubStreakResult,
 } from '../lib/github';
 import { getGitHubCache, setGitHubCache, watchGitHubCache } from '../lib/storage';
@@ -11,7 +9,6 @@ import { getGitHubCache, setGitHubCache, watchGitHubCache } from '../lib/storage
 export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
   const [stats, setStats] = useState<GitHubStreakResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const [hasPermission, setHasPermissionState] = useState<boolean>(true);
   const [usernameInput, setUsernameInput] = useState('');
   const [tokenInput, setTokenInput] = useState('');
   const [showConfig, setShowConfig] = useState(false);
@@ -45,16 +42,21 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
       });
     }
 
-    const permitted = await hasGitHubPermission();
-    setHasPermissionState(permitted);
-    if (!permitted) return;
-
     setLoading(true);
     try {
       const res = await getGitHubStats(username, cache.token, force);
       setStats(res);
     } catch (err: any) {
       console.warn('[SlimBar] GitHub widget error:', err);
+      setStats((prev) => ({
+        username,
+        currentStreak: prev?.currentStreak ?? 0,
+        longestStreak: prev?.longestStreak ?? 0,
+        totalContributions: prev?.totalContributions ?? 0,
+        fetchedAt: prev?.fetchedAt ?? 0,
+        isOffline: true,
+        error: err?.message || 'Failed to load GitHub stats.',
+      }));
     } finally {
       setLoading(false);
     }
@@ -82,14 +84,6 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
     };
   }, []);
 
-  const handleGrantPermission = async () => {
-    const granted = await requestGitHubPermission();
-    setHasPermissionState(granted);
-    if (granted) {
-      await loadData(true);
-    }
-  };
-
   const handleSaveConfig = async (e: Event) => {
     e.preventDefault();
     const cleanUser = usernameInput.trim();
@@ -107,47 +101,7 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
     await loadData(true);
   };
 
-  // 1. Permission Prompt State
-  if (!hasPermission) {
-    return (
-      <div
-        style={{
-          padding: '12px',
-          background: 'var(--surface)',
-          borderRadius: 'var(--radius)',
-          fontSize: '12px',
-          color: 'var(--fg)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-          textAlign: 'center',
-        }}
-      >
-        <div style={{ fontWeight: 600 }}>GitHub Permission Required</div>
-        <p style={{ margin: 0, color: 'var(--fg-muted)', fontSize: '11px' }}>
-          SlimBar needs optional permission to read public contribution data from <code>api.github.com</code>.
-        </p>
-        <button
-          onClick={handleGrantPermission}
-          style={{
-            background: 'var(--accent)',
-            color: 'var(--accent-contrast)',
-            border: 'none',
-            borderRadius: 'var(--radius)',
-            padding: '6px 12px',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            alignSelf: 'center',
-          }}
-        >
-          Grant Permission
-        </button>
-      </div>
-    );
-  }
-
-  // 2. Empty State (No Username Set)
+  // 1. Empty State (No Username Set)
   if (!stats?.username || showConfig) {
     return (
       <div
@@ -249,9 +203,10 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
     );
   }
 
-  // 3. Render Stats (Compact / Expanded)
+  // 2. Render Stats (Compact / Expanded)
   const isOffline = stats.isOffline;
   const isRateLimited = stats.rateLimited;
+  const errorText = stats.error;
   const ageMinutes = stats.fetchedAt > 0 ? Math.floor((Date.now() - stats.fetchedAt) / 60000) : 0;
 
   return (
@@ -329,21 +284,37 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
           </div>
         </div>
 
-        {/* Offline / Rate Limit banner */}
-        {(isOffline || isRateLimited) && (
+        {/* Friendly Error / Offline / Rate Limit banner */}
+        {(errorText || isOffline || isRateLimited) && (
           <div
+            role="status"
             style={{
               fontSize: '10px',
-              padding: '2px 6px',
+              padding: '4px 6px',
               borderRadius: '4px',
-              background: isRateLimited ? 'rgba(239, 68, 68, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-              color: isRateLimited ? '#ef4444' : '#f59e0b',
+              background:
+                isRateLimited || (errorText && !isOffline)
+                  ? 'rgba(239, 68, 68, 0.15)'
+                  : 'rgba(245, 158, 11, 0.15)',
+              color: isRateLimited || (errorText && !isOffline) ? '#ef4444' : '#f59e0b',
               display: 'flex',
               justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '6px',
             }}
           >
-            <span>{isRateLimited ? '⚠️ Rate limited (REST)' : '📡 Offline mode'}</span>
-            <span>{ageMinutes > 0 ? `Cached ${ageMinutes}m ago` : 'Cached'}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {errorText
+                ? `⚠️ ${errorText}`
+                : isRateLimited
+                ? '⚠️ Rate limited (REST)'
+                : '📡 Offline mode'}
+            </span>
+            {stats.fetchedAt > 0 && (
+              <span style={{ flexShrink: 0 }}>
+                {ageMinutes > 0 ? `Cached ${ageMinutes}m ago` : 'Cached'}
+              </span>
+            )}
           </div>
         )}
 

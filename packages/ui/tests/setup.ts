@@ -23,31 +23,3 @@ if (typeof window !== 'undefined') {
 if (typeof globalThis.fetch === 'undefined') {
   globalThis.fetch = vi.fn();
 }
-
-const grantedOrigins = new Set<string>(['https://api.github.com/*']);
-export const mockPermissions = {
-  contains: vi.fn(async (details: any) => {
-    if (details?.origins) {
-      return details.origins.every((o: string) => grantedOrigins.has(o));
-    }
-    return true;
-  }),
-  request: vi.fn(async (details: any) => {
-    if (details?.origins) {
-      details.origins.forEach((o: string) => grantedOrigins.add(o));
-    }
-    return true;
-  }),
-  remove: vi.fn(async (details: any) => {
-    if (details?.origins) {
-      details.origins.forEach((o: string) => grantedOrigins.delete(o));
-    }
-    return true;
-  }),
-  setGranted: (origin: string, granted: boolean) => {
-    if (granted) grantedOrigins.add(origin);
-    else grantedOrigins.delete(origin);
-  },
-};
-
-(globalThis as any).mockPermissions = mockPermissions;

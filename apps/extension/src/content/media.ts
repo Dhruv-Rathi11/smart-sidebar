@@ -1,11 +1,19 @@
-import { MediaCmd, MediaSite, MediaState, Msg } from '@slimbar/shared';
+import { MediaCmd, MediaSite, MediaState, Msg, sanitizeArtworkUrl, sanitizeMediaText } from '@slimbar/shared';
 import { getAdapter } from '../adapters';
 
+const BRIDGE_NAMESPACE = 'slimbar:media-bridge:v1';
+const BRIDGE_MSG_TYPE = 'MEDIA_SESSION_UPDATE';
+
 interface BridgePayload {
-  source: string;
+  namespace: string;
+  type: string;
   title: string | null;
   artist: string | null;
   artwork: string | null;
+}
+
+function isStringOrNullish(val: unknown): val is string | null | undefined {
+  return val === null || val === undefined || typeof val === 'string';
 }
 
 let currentTabId: number | null = null;
@@ -144,11 +152,11 @@ export function updateMediaState(forceImmediate = false): void {
     lastPlayedAt = now;
   }
 
-  // Fallback title to document.title
+  // Fallback title to document.title (sanitized)
   const cleanDocTitle = document.title ? document.title.replace(/ - YouTube$/, '').trim() : null;
-  const title = bridgeMetadata?.title ?? cleanDocTitle ?? null;
-  const artist = bridgeMetadata?.artist ?? null;
-  const artwork = bridgeMetadata?.artwork ?? null;
+  const title = sanitizeMediaText(bridgeMetadata?.title ?? cleanDocTitle);
+  const artist = sanitizeMediaText(bridgeMetadata?.artist);
+  const artwork = sanitizeArtworkUrl(bridgeMetadata?.artwork);
   const volume = typeof el.volume === 'number' ? el.volume : 1;
   const currentTime = Number.isFinite(el.currentTime) ? el.currentTime : 0;
   const duration = Number.isFinite(el.duration) ? el.duration : 0;
@@ -268,18 +276,37 @@ export function executeCommand(cmd: MediaCmd, value?: number): void {
 }
 
 /**
- * Handle incoming postMessage from bridge in MAIN world
+ * Handle incoming postMessage from bridge in MAIN world.
+ * Validates sender window, origin, unique namespace/type, field types, and sanitizes values.
+ * Malformed or untrusted messages are ignored silently.
  */
 function handleWindowMessage(e: MessageEvent): void {
-  if (e.source !== window || !e.data || e.data.source !== 'slimbar-bridge') {
+  if (e.source !== window) return;
+
+  const pageOrigin = window.location.origin;
+  if (pageOrigin && pageOrigin !== 'null' && e.origin !== pageOrigin) {
+    return;
+  }
+
+  const data = e.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return;
+  }
+
+  if (data.namespace !== BRIDGE_NAMESPACE || data.type !== BRIDGE_MSG_TYPE) {
+    return;
+  }
+
+  if (!isStringOrNullish(data.title) || !isStringOrNullish(data.artist) || !isStringOrNullish(data.artwork)) {
     return;
   }
 
   bridgeMetadata = {
-    source: e.data.source,
-    title: e.data.title ?? null,
-    artist: e.data.artist ?? null,
-    artwork: e.data.artwork ?? null,
+    namespace: BRIDGE_NAMESPACE,
+    type: BRIDGE_MSG_TYPE,
+    title: sanitizeMediaText(data.title),
+    artist: sanitizeMediaText(data.artist),
+    artwork: sanitizeArtworkUrl(data.artwork),
   };
 
   updateMediaState(false);

@@ -27,6 +27,7 @@ export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
   });
 
   const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [targetInput, setTargetInput] = useState(3);
   const [usernameInput, setUsernameInput] = useState('');
@@ -70,16 +71,20 @@ export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
     };
   }, []);
 
-  const attemptExperimentalSync = async (currentState: LeetCodeState) => {
-    if (!currentState.username?.trim()) return;
+  const attemptExperimentalSync = async (currentState: LeetCodeState, force = false) => {
+    if (!currentState.username?.trim()) {
+      setSyncError('Enter a LeetCode username in settings to enable auto-sync.');
+      return;
+    }
 
     // Check 1h cache
     const cacheAge = Date.now() - (currentState.fetchedAt || 0);
-    if (cacheAge < LEETCODE_CACHE_TTL_MS && currentState.totalSolved > 0) {
+    if (!force && cacheAge < LEETCODE_CACHE_TTL_MS && currentState.totalSolved > 0) {
       return;
     }
 
     setSyncing(true);
+    setSyncError(null);
     try {
       const stats = await defaultLeetCodeProvider.getStats(currentState.username);
       const updated: LeetCodeState = {
@@ -93,8 +98,9 @@ export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
       };
       setState(updated);
       await setLeetCodeState(updated);
-    } catch {
-      // Fails silently back to manual counter
+    } catch (err: any) {
+      // Fall back gracefully to manual counter while surfacing a friendly message
+      setSyncError(err?.message || 'Unable to sync LeetCode stats. Manual counter active.');
     } finally {
       setSyncing(false);
     }
@@ -124,9 +130,10 @@ export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
     setState(updated);
     await setLeetCodeState(updated);
     setShowSettings(false);
+    setSyncError(null);
 
-    if (modeInput === 'experimental' && usernameInput.trim()) {
-      attemptExperimentalSync(updated);
+    if (modeInput === 'experimental') {
+      attemptExperimentalSync(updated, true);
     }
   };
 
@@ -313,6 +320,23 @@ export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
             >
               🔥 {effectiveStreak} Day{effectiveStreak === 1 ? '' : 's'}
             </span>
+            {state.mode === 'experimental' && (
+              <button
+                onClick={() => attemptExperimentalSync(state, true)}
+                aria-label="Refresh LeetCode stats"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--fg-muted)',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  padding: '2px',
+                }}
+                title="Refresh stats"
+              >
+                ↺
+              </button>
+            )}
             <button
               onClick={() => setShowSettings(true)}
               aria-label="Configure LeetCode tracker"
@@ -330,6 +354,41 @@ export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
             </button>
           </div>
         </div>
+
+        {/* Friendly Error Notice in Experimental Mode */}
+        {syncError && state.mode === 'experimental' && (
+          <div
+            role="status"
+            style={{
+              fontSize: '10px',
+              padding: '4px 6px',
+              borderRadius: '4px',
+              background: 'rgba(245, 158, 11, 0.15)',
+              color: '#f59e0b',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '6px',
+            }}
+          >
+            <span>⚠️ {syncError}</span>
+            <button
+              type="button"
+              onClick={() => setSyncError(null)}
+              aria-label="Dismiss LeetCode sync error"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#f59e0b',
+                cursor: 'pointer',
+                fontSize: '10px',
+                padding: 0,
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         {/* Progress & Solved Today */}
         <div

@@ -1,6 +1,39 @@
 import { defineConfig } from 'wxt';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import preact from '@preact/preset-vite';
+import { PLACEHOLDER_GOOGLE_CLIENT_ID } from './src/config/oauth';
+
+/**
+ * Resolves a base64 DER public key for the manifest `"key"` field in DEV builds only.
+ * Never returns a key during production or Web Store zip builds (the Web Store rejects `"key"`).
+ */
+function resolveDevManifestKey(isDevBuild: boolean): string | undefined {
+  if (!isDevBuild) return undefined;
+
+  if (process.env.EXTENSION_KEY && process.env.EXTENSION_KEY.trim()) {
+    return process.env.EXTENSION_KEY.trim();
+  }
+
+  const keyPemPath = path.resolve(__dirname, 'key.pem');
+  if (fs.existsSync(keyPemPath)) {
+    try {
+      const pem = fs.readFileSync(keyPemPath, 'utf8');
+      const pubKey = crypto.createPublicKey(pem);
+      const der = pubKey.export({ type: 'spki', format: 'der' });
+      return Buffer.from(der).toString('base64');
+    } catch {
+      // Ignore invalid local key.pem; validation script or docs cover setup
+    }
+  }
+
+  return undefined;
+}
+
+const isBuildOrZip = process.argv.includes('build') || process.argv.includes('zip');
+const isDevKeyBuild = !isBuildOrZip || process.env.SLIMBAR_DEV_KEY === '1';
+const devKey = resolveDevManifestKey(isDevKeyBuild);
 
 export default defineConfig({
   srcDir: 'src',
@@ -28,29 +61,22 @@ export default defineConfig({
       'storage',
       'alarms',
       'identity',
-      'scripting',
       'notifications',
       'offscreen',
-      'tabs',
     ],
     host_permissions: ['<all_urls>'],
-    optional_host_permissions: [
-      'https://api.github.com/*',
-      'https://leetcode.com/*',
-    ],
     oauth2: {
-      client_id:
-        process.env.GOOGLE_CLIENT_ID ||
-        '738291049281-slimbarcalendar.apps.googleusercontent.com',
+      client_id: process.env.GOOGLE_CLIENT_ID || PLACEHOLDER_GOOGLE_CLIENT_ID,
       scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
     },
-    ...(process.env.EXTENSION_KEY ? { key: process.env.EXTENSION_KEY } : {}),
+    ...(devKey ? { key: devKey } : {}),
     commands: {
       'toggle-bar': {
         suggested_key: { default: 'Alt+S' },
         description: 'Toggle SlimBar',
       },
       'pomodoro-toggle': {
+        suggested_key: { default: 'Alt+Shift+P' },
         description: 'Start/stop Pomodoro',
       },
     },

@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'preact/hooks';
-import { MediaCmd, MediaState, WidgetSize } from '@slimbar/shared';
+import { MediaCmd, MediaState, sanitizeArtworkUrl, WidgetSize } from '@slimbar/shared';
 import { usePlatform } from '../platform';
 
 interface MusicWidgetProps {
@@ -81,14 +81,15 @@ export function MusicWidget({ size = 'compact', media }: MusicWidgetProps) {
   }
 
   const isPlaying = Boolean(activeMedia.playing);
+  const safeArtwork = sanitizeArtworkUrl(activeMedia.artwork);
 
   // Icon / Minimal collapsed view
   if (size === 'icon') {
     return (
       <div class="sb-music-compact" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        {activeMedia.artwork ? (
+        {safeArtwork ? (
           <img
-            src={activeMedia.artwork}
+            src={safeArtwork}
             alt=""
             class="slimbar-thumb-img"
             style={{ width: '28px', height: '28px', borderRadius: '6px', objectFit: 'cover' }}
@@ -161,9 +162,9 @@ export function MusicWidget({ size = 'compact', media }: MusicWidgetProps) {
         class="sb-music-header"
         style={{ display: 'flex', alignItems: 'center', gap: '10px' }}
       >
-        {activeMedia.artwork ? (
+        {safeArtwork ? (
           <img
-            src={activeMedia.artwork}
+            src={safeArtwork}
             alt=""
             class="sb-art-48"
             style={{

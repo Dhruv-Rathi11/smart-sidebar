@@ -31,13 +31,11 @@ SlimBar is a universal floating productivity companion that injects a closed Sha
 
 | Permission | Dashboard Justification Text |
 | :--- | :--- |
-| **`storage`** | Stores user settings, widget layouts, local tasks, scratchpad notes, and Pomodoro statistics locally in Chrome's sandboxed storage. |
+| **`storage`** | Stores user settings, widget layouts, local tasks, scratchpad notes, Pomodoro statistics, and session media state locally in Chrome's sandboxed storage. |
 | **`alarms`** | Manages periodic background timers for Pomodoro countdown completion, audio gc, license check, and calendar event caching. |
 | **`identity`** | Initiates local OAuth2 flow via Google's official identity API to allow users to view today's Google Calendar meetings directly on-device. |
-| **`scripting`** | Injects and registers dynamic content scripts for users who enable the "Run only on these sites" privacy mode. |
 | **`notifications`** | Displays desktop notifications when a Pomodoro focus or break timer finishes. |
 | **`offscreen`** | Plays a gentle audio chime via an offscreen document when a Pomodoro session completes, complying with Manifest V3 background audio policies. |
-| **`tabs`** | Queries tabs to identify background media playback, routes play/pause/skip commands to active media tabs, and focuses the media tab when requested. |
 
 ---
 

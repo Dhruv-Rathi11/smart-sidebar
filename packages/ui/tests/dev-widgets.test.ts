@@ -3,8 +3,6 @@ import {
   calculateStreakFromDays,
   parseEventsToContributionDays,
   getGitHubStats,
-  hasGitHubPermission,
-  requestGitHubPermission,
   ContributionDay,
 } from '../src/lib/github';
 import {
@@ -17,7 +15,6 @@ import {
   defaultLeetCodeProvider,
   ExperimentalLeetCodeProvider,
 } from '../src/lib/leetcode/provider';
-import { mockPermissions } from './setup';
 import {
   setGitHubCache,
   getGitHubCache,
@@ -29,7 +26,6 @@ import { LeetCodeState } from '@slimbar/shared';
 describe('Optional Dev Widgets', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    mockPermissions.setGranted('https://api.github.com/*', true);
     await setGitHubCache({
       username: '',
       currentStreak: 0,
@@ -143,14 +139,47 @@ describe('Optional Dev Widgets', () => {
     });
   });
 
-  describe('GitHub Permissions & Rate Limit Handling', () => {
-    it('checks and requests optional permissions for api.github.com', async () => {
-      mockPermissions.setGranted('https://api.github.com/*', false);
-      expect(await hasGitHubPermission()).toBe(false);
+  describe('GitHub API Error & Rate Limit Handling', () => {
+    it('returns friendly error for invalid/not-found username (404)', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        status: 404,
+        ok: false,
+        headers: new Headers(),
+      });
 
-      const granted = await requestGitHubPermission();
-      expect(granted).toBe(true);
-      expect(await hasGitHubPermission()).toBe(true);
+      try {
+        const stats = await getGitHubStats('definitely_invalid_user_xyz', undefined, true);
+        expect(stats.error).toContain('not found');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('returns friendly error for non-200 HTTP response and unexpected JSON shape', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = vi.fn().mockResolvedValueOnce({
+        status: 502,
+        ok: false,
+        headers: new Headers(),
+      });
+
+      try {
+        const errStats = await getGitHubStats('octocat', undefined, true);
+        expect(errStats.error).toContain('HTTP 502');
+
+        globalThis.fetch = vi.fn().mockResolvedValueOnce({
+          status: 200,
+          ok: true,
+          headers: new Headers(),
+          json: async () => ({ unexpected: 'object-not-array' }),
+        });
+
+        const shapeStats = await getGitHubStats('octocat', undefined, true);
+        expect(shapeStats.error).toContain('Unexpected response format');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     });
 
     it('backs off and returns cached data when rate limited', async () => {
@@ -332,19 +361,79 @@ describe('Optional Dev Widgets', () => {
     });
   });
 
-  describe('LeetCode Experimental Provider & Silent Fallback', () => {
+  describe('LeetCode Experimental Provider & Error Handling', () => {
     it('implements LeetCodeProvider interface and is marked experimental', () => {
       const provider = new ExperimentalLeetCodeProvider();
       expect(provider.isExperimental).toBe(true);
       expect(typeof provider.getStats).toBe('function');
     });
 
-    it('fails silently back to manual mode when endpoint is unreachable', async () => {
+    it('parses valid LeetCode GraphQL stats cleanly', async () => {
       const originalFetch = globalThis.fetch;
-      globalThis.fetch = vi.fn().mockRejectedValue(new Error('Failed to fetch'));
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            matchedUser: {
+              username: 'neetcode',
+              submitStatsGlobal: {
+                acSubmissionNum: [
+                  { difficulty: 'All', count: 450 },
+                  { difficulty: 'Easy', count: 150 },
+                  { difficulty: 'Medium', count: 230 },
+                  { difficulty: 'Hard', count: 70 },
+                ],
+              },
+              userCalendar: { streak: 19 },
+            },
+          },
+        }),
+      });
 
       try {
-        await expect(defaultLeetCodeProvider.getStats('testuser')).rejects.toThrow();
+        const res = await defaultLeetCodeProvider.getStats('neetcode');
+        expect(res).toEqual({
+          solved: 450,
+          easy: 150,
+          medium: 230,
+          hard: 70,
+          streak: 19,
+        });
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('handles invalid username, rate limits, bad JSON shape, and offline errors gracefully', async () => {
+      const originalFetch = globalThis.fetch;
+      try {
+        // 1. User not found (matchedUser === null)
+        globalThis.fetch = vi.fn().mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { matchedUser: null } }),
+        });
+        await expect(defaultLeetCodeProvider.getStats('no_such_user')).rejects.toThrow(/not found/i);
+
+        // 2. Rate limited (429)
+        globalThis.fetch = vi.fn().mockResolvedValueOnce({
+          ok: false,
+          status: 429,
+        });
+        await expect(defaultLeetCodeProvider.getStats('testuser')).rejects.toThrow(/rate limited/i);
+
+        // 3. Unexpected JSON shape
+        globalThis.fetch = vi.fn().mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({ unexpected: true }),
+        });
+        await expect(defaultLeetCodeProvider.getStats('testuser')).rejects.toThrow(/Unexpected response/i);
+
+        // 4. Network error
+        globalThis.fetch = vi.fn().mockRejectedValueOnce(new Error('Failed to fetch'));
+        await expect(defaultLeetCodeProvider.getStats('testuser')).rejects.toThrow(/Network error/i);
       } finally {
         globalThis.fetch = originalFetch;
       }

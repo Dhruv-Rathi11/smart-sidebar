@@ -84,8 +84,8 @@ slimbar/
 ### Prerequisites
 - Node.js >= 20.x
 - pnpm >= 9.x (`corepack enable pnpm`)
-- Rust toolchain (`stable-x86_64-pc-windows-msvc`)
-- Visual Studio C++ Build Tools
+- Rust toolchain (`stable-x86_64-pc-windows-msvc`) *(desktop app only)*
+- Visual Studio C++ Build Tools *(desktop app only)*
 
 ### Installation & Run
 
@@ -96,9 +96,18 @@ pnpm install
 # Run desktop application in dev mode
 pnpm --filter @slimbar/desktop tauri dev
 
+# Build Chrome Extension (with dev key for stable ID; see SETUP.md)
+pnpm --filter @slimbar/extension build:dev
+
 # Run Astro website locally
 pnpm --filter @slimbar/web dev
 ```
+
+### Extension Keyboard Shortcuts
+- **Toggle SlimBar**: `Alt+S`
+- **Start / Stop Pomodoro**: `Alt+Shift+P`
+
+You can customize these shortcuts anytime in Chrome at `chrome://extensions/shortcuts`. See [SETUP.md](SETUP.md) for Google Calendar OAuth setup and [PERMISSIONS.md](PERMISSIONS.md) for extension permissions details.
 
 ---
 

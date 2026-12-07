@@ -12,19 +12,117 @@ import {
   recordPomodoroCompleted,
 } from '@slimbar/ui';
 import { disconnectCalendar, fetchTodayEvents, getToken } from '../lib/calendar';
+import { getManifestOAuthClientId, isGoogleClientIdConfigured } from '../config/oauth';
 import { syncLayout } from '../lib/sync';
+
+const ALLOWED_BG_FETCH_HOSTS = new Set([
+  'api.github.com',
+  'leetcode.com',
+  'www.leetcode.com',
+  'leetcode-stats-api.herokuapp.com',
+]);
+
+export async function handleBackgroundHttpFetch(message: {
+  url?: unknown;
+  method?: unknown;
+  headers?: unknown;
+  body?: unknown;
+}): Promise<{
+  ok: boolean;
+  status?: number;
+  statusText?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  networkError?: boolean;
+  message?: string;
+}> {
+  if (typeof message.url !== 'string') {
+    return { ok: false, networkError: true, message: 'Invalid URL' };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(message.url);
+  } catch {
+    return { ok: false, networkError: true, message: 'Malformed URL' };
+  }
+
+  if (parsed.protocol !== 'https:' || !ALLOWED_BG_FETCH_HOSTS.has(parsed.hostname.toLowerCase())) {
+    return {
+      ok: false,
+      networkError: true,
+      message: `Blocked outbound request to disallowed host: ${parsed.hostname}`,
+    };
+  }
+
+  const method = message.method === 'POST' ? 'POST' : 'GET';
+  const safeHeaders: Record<string, string> = {};
+  if (message.headers && typeof message.headers === 'object' && !Array.isArray(message.headers)) {
+    for (const [k, v] of Object.entries(message.headers as Record<string, unknown>)) {
+      if (typeof v === 'string' && k.length <= 100 && v.length <= 2048) {
+        safeHeaders[k] = v;
+      }
+    }
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const res = await fetch(parsed.href, {
+      method,
+      headers: safeHeaders,
+      body: method === 'POST' && typeof message.body === 'string' ? message.body : undefined,
+      signal: controller.signal,
+    });
+
+    const bodyText = await res.text();
+    const selectedHeaders: Record<string, string> = {};
+    for (const key of ['content-type', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'retry-after']) {
+      const val = res.headers.get(key);
+      if (val !== null) selectedHeaders[key] = val;
+    }
+
+    return {
+      ok: true,
+      status: res.status,
+      statusText: res.statusText,
+      headers: selectedHeaders,
+      body: bodyText,
+    };
+  } catch (err: any) {
+    const isAbort = err?.name === 'AbortError';
+    return {
+      ok: false,
+      networkError: true,
+      message: isAbort ? 'Request timed out' : err?.message || 'Network request failed',
+    };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 export const KEY = 'mediaByTab';
 
 declare const browser: any;
 
-// Storage session helpers (supports both browser.storage.session and chrome.storage.session)
-const getSessionStorage = () =>
-  (typeof browser !== 'undefined' ? (browser as any) : chrome).storage.session;
+// Storage session helpers: prefer native chrome.storage.session because webextension-polyfill
+// does not wrap storage.session in MV3 builds.
+const getSessionStorage = () => {
+  if (typeof chrome !== 'undefined' && chrome.storage?.session) {
+    return chrome.storage.session;
+  }
+  if (typeof browser !== 'undefined' && browser?.storage?.session) {
+    return browser.storage.session;
+  }
+  return undefined;
+};
 
 export const load = async (): Promise<Record<number, MediaState>> => {
   try {
-    const data = await getSessionStorage().get(KEY);
+    const sess = getSessionStorage();
+    if (!sess) return {};
+    const data = await sess.get(KEY);
     return data?.[KEY] ?? {};
   } catch {
     return {};
@@ -33,7 +131,9 @@ export const load = async (): Promise<Record<number, MediaState>> => {
 
 export const save = async (m: Record<number, MediaState>): Promise<void> => {
   try {
-    await getSessionStorage().set({ [KEY]: m });
+    const sess = getSessionStorage();
+    if (!sess) return;
+    await sess.set({ [KEY]: m });
   } catch {
     // Session storage may be unavailable in restricted environments
   }
@@ -44,24 +144,26 @@ export const save = async (m: Record<number, MediaState>): Promise<void> => {
  * Checks for existing offscreen document, creates one if missing, and sends PLAY_SOUND.
  */
 export async function playSound(): Promise<void> {
-  const browserApi = typeof browser !== 'undefined' ? (browser as any) : chrome;
+  const api: any = typeof chrome !== 'undefined' && chrome.offscreen ? chrome : (typeof browser !== 'undefined' ? browser : chrome);
   try {
     const has =
-      (
-        await browserApi.runtime.getContexts({
-          contextTypes: ['OFFSCREEN_DOCUMENT'],
-        })
-      ).length > 0;
+      typeof api?.runtime?.getContexts === 'function'
+        ? (
+            await api.runtime.getContexts({
+              contextTypes: ['OFFSCREEN_DOCUMENT'],
+            })
+          ).length > 0
+        : false;
 
-    if (!has) {
-      await browserApi.offscreen.createDocument({
+    if (!has && api?.offscreen?.createDocument) {
+      await api.offscreen.createDocument({
         url: 'offscreen.html',
         reasons: ['AUDIO_PLAYBACK'],
         justification: 'Play Pomodoro end sound',
       });
     }
 
-    browserApi.runtime.sendMessage({ type: 'PLAY_SOUND' }).catch(() => {});
+    api?.runtime?.sendMessage?.({ type: 'PLAY_SOUND' })?.catch?.(() => {});
   } catch (err) {
     console.warn('[SlimBar] Failed to play sound via offscreen:', err);
   }
@@ -425,6 +527,14 @@ export default defineBackground(() => {
     if (message.type === 'CONNECT_CALENDAR') {
       (async () => {
         try {
+          if (!isGoogleClientIdConfigured(getManifestOAuthClientId())) {
+            sendResponse({
+              success: false,
+              notConfigured: true,
+              error: 'Calendar not configured (placeholder OAuth client ID). See SETUP.md.',
+            });
+            return;
+          }
           const token = await getToken(true);
           if (token) {
             await fetchTodayEvents(token);
@@ -466,6 +576,47 @@ export default defineBackground(() => {
       (async () => {
         const res = await syncLayout({ forceUpload: message.forceUpload });
         sendResponse(res);
+      })();
+      return true;
+    }
+
+    // 13. BG_HTTP_FETCH (Proxy GitHub/LeetCode API requests through service worker to avoid page CORS)
+    if (message.type === 'BG_HTTP_FETCH') {
+      (async () => {
+        const res = await handleBackgroundHttpFetch(message);
+        sendResponse(res);
+      })();
+      return true;
+    }
+
+    // 14. SCHEDULE_ALARM / CANCEL_ALARM (content scripts do not have direct access to chrome.alarms)
+    if (message.type === 'SCHEDULE_ALARM' && typeof message.id === 'string' && typeof message.whenMs === 'number') {
+      (async () => {
+        try {
+          if (message.id === ALARM_NAMES.POMODORO || message.id === 'pomodoro-end') {
+            await clearPomodoroAlarm();
+          }
+          await chrome.alarms.create(message.id, { when: message.whenMs });
+          sendResponse({ success: true });
+        } catch (err: any) {
+          sendResponse({ success: false, error: err?.message });
+        }
+      })();
+      return true;
+    }
+
+    if (message.type === 'CANCEL_ALARM' && typeof message.id === 'string') {
+      (async () => {
+        try {
+          if (message.id === ALARM_NAMES.POMODORO || message.id === 'pomodoro-end') {
+            await clearPomodoroAlarm();
+          } else {
+            await chrome.alarms.clear(message.id);
+          }
+          sendResponse({ success: true });
+        } catch (err: any) {
+          sendResponse({ success: false, error: err?.message });
+        }
       })();
       return true;
     }

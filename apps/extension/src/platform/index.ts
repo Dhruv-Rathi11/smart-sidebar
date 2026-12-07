@@ -13,8 +13,16 @@ import type {
   PlatformInfo,
 } from '@slimbar/shared';
 import type { PlatformPorts } from '@slimbar/ui';
+import { getManifestOAuthClientId, isGoogleClientIdConfigured } from '../config/oauth';
 
 declare const chrome: any;
+
+const BG_PROXY_HOSTS = new Set([
+  'api.github.com',
+  'leetcode.com',
+  'www.leetcode.com',
+  'leetcode-stats-api.herokuapp.com',
+]);
 
 export class ChromeStoragePort implements StoragePort {
   private resolveKey(key: string): { area: any; cleanKey: string } {
@@ -259,12 +267,32 @@ export class ChromeSchedulerPort implements SchedulerPort {
   async scheduleAt(id: string, whenMs: number): Promise<void> {
     if (typeof chrome !== 'undefined' && chrome.alarms?.create) {
       chrome.alarms.create(id, { when: whenMs });
+      return;
+    }
+    if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+      await new Promise<void>((resolve) => {
+        try {
+          chrome.runtime.sendMessage({ type: 'SCHEDULE_ALARM', id, whenMs }, () => resolve());
+        } catch {
+          resolve();
+        }
+      });
     }
   }
 
   async cancel(id: string): Promise<void> {
     if (typeof chrome !== 'undefined' && chrome.alarms?.clear) {
       chrome.alarms.clear(id);
+      return;
+    }
+    if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+      await new Promise<void>((resolve) => {
+        try {
+          chrome.runtime.sendMessage({ type: 'CANCEL_ALARM', id }, () => resolve());
+        } catch {
+          resolve();
+        }
+      });
     }
   }
 
@@ -279,12 +307,23 @@ export class ChromeSchedulerPort implements SchedulerPort {
 }
 
 export class ChromeAuthPort implements AuthPort {
+  isConfigured(): boolean {
+    if (typeof chrome !== 'undefined' && chrome.runtime?.getManifest) {
+      return isGoogleClientIdConfigured(getManifestOAuthClientId());
+    }
+    return true;
+  }
+
   async isSignedIn(): Promise<boolean> {
+    if (!this.isConfigured()) return false;
     const token = await this.getAccessToken();
     return Boolean(token);
   }
 
   async signIn(): Promise<void> {
+    if (!this.isConfigured()) {
+      throw new Error('CALENDAR_NOT_CONFIGURED');
+    }
     if (typeof chrome !== 'undefined' && chrome.identity?.getAuthToken) {
       await new Promise<void>((resolve, reject) => {
         chrome.identity.getAuthToken({ interactive: true }, (token: string) => {
@@ -299,6 +338,7 @@ export class ChromeAuthPort implements AuthPort {
   }
 
   async getAccessToken(): Promise<string | null> {
+    if (!this.isConfigured()) return null;
     if (typeof chrome !== 'undefined' && chrome.identity?.getAuthToken) {
       return new Promise((resolve) => {
         chrome.identity.getAuthToken({ interactive: false }, (token: string) => {
@@ -337,6 +377,68 @@ export class ChromeShortcutPort implements ShortcutPort {
 
 export class ChromeHttpPort implements HttpPort {
   async fetch(url: string, init?: RequestInit): Promise<Response> {
+    // Route GitHub and LeetCode API calls through the background service worker so content scripts
+    // avoid page-level CORS/CSP restrictions.
+    if (typeof window !== 'undefined' && typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+      let parsed: URL | null = null;
+      try {
+        parsed = new URL(url);
+      } catch {
+        parsed = null;
+      }
+
+      if (parsed && BG_PROXY_HOSTS.has(parsed.hostname.toLowerCase())) {
+        const plainHeaders: Record<string, string> = {};
+        if (init?.headers) {
+          if (init.headers instanceof Headers) {
+            init.headers.forEach((v, k) => {
+              plainHeaders[k] = v;
+            });
+          } else if (Array.isArray(init.headers)) {
+            for (const [k, v] of init.headers) {
+              plainHeaders[k] = v;
+            }
+          } else {
+            Object.assign(plainHeaders, init.headers);
+          }
+        }
+
+        const res = await new Promise<any>((resolve) => {
+          try {
+            chrome.runtime.sendMessage(
+              {
+                type: 'BG_HTTP_FETCH',
+                url: parsed!.href,
+                method: init?.method || 'GET',
+                headers: plainHeaders,
+                body: typeof init?.body === 'string' ? init.body : undefined,
+              },
+              (reply: any) => {
+                if (chrome.runtime?.lastError) {
+                  resolve({ ok: false, networkError: true, message: chrome.runtime.lastError.message });
+                } else {
+                  resolve(reply);
+                }
+              }
+            );
+          } catch (err: any) {
+            resolve({ ok: false, networkError: true, message: err?.message });
+          }
+        });
+
+        if (res && res.ok) {
+          return new Response(res.body ?? '', {
+            status: res.status ?? 200,
+            statusText: res.statusText ?? '',
+            headers: res.headers ?? {},
+          });
+        }
+        if (res && res.networkError) {
+          throw new TypeError(res.message || 'Background HTTP fetch failed');
+        }
+      }
+    }
+
     return fetch(url, init);
   }
 }

@@ -124,7 +124,7 @@ export const DEFAULT_SETTINGS = {
   soundEnabled: true,
   shortcuts: {
     'toggle-bar': 'Alt+S',
-    'pomodoro-toggle': 'Alt+P',
+    'pomodoro-toggle': 'Alt+Shift+P',
     'play-pause': 'MediaPlayPause',
     'next': 'MediaTrackNext',
     'prev': 'MediaTrackPrevious',

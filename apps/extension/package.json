@@ -6,7 +6,10 @@
   "type": "module",
   "scripts": {
     "dev": "wxt",
-    "build": "wxt build",
+    "build": "wxt build && node scripts/manifest-key.mjs --remove-key --validate-prod",
+    "build:dev": "wxt build && node scripts/manifest-key.mjs --inject-key --validate",
+    "build:prod": "wxt build && node scripts/manifest-key.mjs --remove-key --validate-prod",
+    "validate:manifest": "node scripts/manifest-key.mjs --validate",
     "zip": "wxt zip",
     "typecheck": "tsc --noEmit",
     "compile": "tsc --noEmit",

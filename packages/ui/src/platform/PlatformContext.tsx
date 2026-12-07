@@ -14,6 +14,7 @@ import type {
 import { setActiveStoragePort } from '../lib/storage';
 import { setActiveSchedulerPort } from '../lib/alarms';
 import { setActiveAuthPort } from '../lib/calendar';
+import { setActiveHttpPort } from '../lib/http';
 
 export interface PlatformPorts {
   storage: StoragePort;
@@ -38,12 +39,18 @@ export function PlatformProvider({ platform, children }: PlatformProviderProps) 
   setActiveStoragePort(platform.storage);
   setActiveSchedulerPort(platform.scheduler);
   setActiveAuthPort(platform.auth);
+  if (platform.http) {
+    setActiveHttpPort(platform.http);
+  }
 
   useEffect(() => {
     setActiveStoragePort(platform.storage);
     setActiveSchedulerPort(platform.scheduler);
     setActiveAuthPort(platform.auth);
-  }, [platform.storage, platform.scheduler, platform.auth]);
+    if (platform.http) {
+      setActiveHttpPort(platform.http);
+    }
+  }, [platform.storage, platform.scheduler, platform.auth, platform.http]);
 
   return h(PlatformContext.Provider, { value: platform }, children);
 }

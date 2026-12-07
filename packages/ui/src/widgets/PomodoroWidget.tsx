@@ -475,8 +475,8 @@ export function PomodoroWidget({ size = 'compact' }: WidgetProps) {
         <span aria-label={`${state.completedToday} sessions completed today`}>
           🍅 {state.completedToday} today
         </span>
-        <span style={{ fontSize: '10px', color: 'var(--fg-muted, #94a3b8)' }} title="Shortcut toggle available">
-          Alt+P toggle
+        <span style={{ fontSize: '10px', color: 'var(--fg-muted, #94a3b8)' }} title="Customize at chrome://extensions/shortcuts">
+          Alt+Shift+P toggle
         </span>
       </div>
 

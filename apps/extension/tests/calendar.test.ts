@@ -13,9 +13,10 @@ import {
   disconnectCalendar,
 } from '../src/lib/calendar';
 import { CalendarEvent, CalendarCache } from '@slimbar/shared';
-import { CalendarWidget } from '@slimbar/ui';
+import { CalendarWidget, setActiveAuthPort } from '@slimbar/ui';
+import { ChromeAuthPort } from '../src/platform';
 import { getCalendarCache, setCalendarCache } from '../src/lib/storage';
-import { mockIdentity } from './setup';
+import { mockBrowser, mockIdentity } from './setup';
 import { refreshCalendarEvents } from '../src/entrypoints/background';
 
 describe('Google Calendar Integration & Widget', () => {
@@ -390,6 +391,44 @@ describe('Google Calendar Integration & Widget', () => {
       const cache = await getCalendarCache();
       expect(cache.events.length).toBe(3);
       expect(cache.events[0]!.title).toBe('Engineering Sync');
+    });
+
+    it('renders friendly "Calendar not configured" state when oauth2 client_id is a placeholder', async () => {
+      const originalImpl = mockBrowser.runtime.getManifest.getMockImplementation();
+      mockBrowser.runtime.getManifest.mockReturnValue({
+        manifest_version: 3,
+        version: '1.0.0',
+        oauth2: {
+          client_id: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com',
+          scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
+        },
+      });
+
+      try {
+        const chromeAuth = new ChromeAuthPort();
+        expect(chromeAuth.isConfigured()).toBe(false);
+        setActiveAuthPort(chromeAuth);
+
+        render(h(CalendarWidget, { size: 'expanded' }), container);
+
+        await vi.waitFor(() => {
+          expect(container.textContent).toContain('Calendar not configured');
+        });
+        expect(container.querySelector('.sb-calendar-not-configured')).not.toBeNull();
+      } finally {
+        if (originalImpl) {
+          mockBrowser.runtime.getManifest.mockImplementation(originalImpl);
+        } else {
+          mockBrowser.runtime.getManifest.mockReturnValue({
+            manifest_version: 3,
+            version: '1.0.0',
+            oauth2: {
+              client_id: 'test-configured-client.apps.googleusercontent.com',
+              scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
+            },
+          });
+        }
+      }
     });
   });
 });

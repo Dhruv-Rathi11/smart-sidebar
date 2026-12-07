@@ -3,6 +3,7 @@ export * from './schemas';
 export * from './constants';
 export * from './pro';
 export * from './ports';
+export * from './sanitize';
 
 // Aliases for layout & settings types
 import type { Layout, Settings } from './schemas';

@@ -52,7 +52,7 @@ export const SettingsSchema = z.object({
     .record(z.string())
     .default({
       'toggle-bar': 'Alt+S',
-      'pomodoro-toggle': 'Alt+P',
+      'pomodoro-toggle': 'Alt+Shift+P',
       'play-pause': 'MediaPlayPause',
       'next': 'MediaTrackNext',
       'prev': 'MediaTrackPrevious',

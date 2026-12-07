@@ -42,6 +42,7 @@ export interface SchedulerPort {
 }
 
 export interface AuthPort {
+  isConfigured?(): boolean | Promise<boolean>;
   isSignedIn(): Promise<boolean>;
   signIn(): Promise<void>;
   getAccessToken(): Promise<string | null>;

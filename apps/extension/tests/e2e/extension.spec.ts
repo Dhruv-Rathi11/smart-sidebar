@@ -60,6 +60,12 @@ test.beforeAll(async () => {
       return;
     }
 
+    if (req.url === '/media-a' || req.url === '/media-b') {
+      const label = req.url === '/media-a' ? 'Tab A Track' : 'Tab B Track';
+      res.end(`<!DOCTYPE html><html><head><title>${label}</title></head><body><h1>${label}</h1></body></html>`);
+      return;
+    }
+
     res.end(`<!DOCTYPE html><html><head><title>Default Test Page</title></head><body><h1>Default Page</h1></body></html>`);
   });
 
@@ -348,5 +354,213 @@ test.describe('SlimBar Chrome Extension E2E Suite', () => {
     expect(saved.token).toBe(testToken);
 
     await page.close();
+  });
+
+  test('chrome://extensions reports no warnings and no manifest errors', async () => {
+    const extPage = await context.newPage();
+    await extPage.goto('chrome://extensions/');
+
+    const info = await extPage.evaluate(async () => {
+      const mgr = document.querySelector('extensions-manager') as any;
+      if (!mgr || !chrome.management) {
+        return { found: false };
+      }
+      return { found: true };
+    });
+    expect(info.found).toBe(true);
+
+    // Inspect the actual loaded extension via chrome.developerPrivate if exposed on chrome://extensions
+    const itemWarnings = await extPage.evaluate(async () => {
+      const dp = (chrome as any).developerPrivate;
+      if (!dp?.getExtensionsInfo) return [];
+      const exts = await dp.getExtensionsInfo();
+      const slim = exts.find((e: any) => e.name?.includes('SlimBar'));
+      return slim ? [...(slim.installWarnings || []), ...(slim.manifestErrors || [])] : ['NOT_FOUND'];
+    });
+    expect(itemWarnings).toEqual([]);
+
+    await extPage.close();
+  });
+
+  test('calendar widget displays friendly "Calendar not configured" state with placeholder client_id', async () => {
+    const sw = await getServiceWorker();
+    expect(sw).toBeDefined();
+
+    const page = await context.newPage();
+    await page.goto(`${serverBaseUrl}/site-one`);
+    await expect(page.locator('slimbar-root')).toBeVisible({ timeout: 15000 });
+
+    // Switch to work profile where calendar widget is enabled
+    await page.locator('slimbar-root #expand-btn').click();
+    const workBtn = page.locator('slimbar-root button', { hasText: 'Work' }).first();
+    await workBtn.click();
+
+    const calCard = page.locator('slimbar-root [data-widget-id="calendar"]');
+    await expect(calCard).toBeVisible({ timeout: 10000 });
+
+    const isExpanded = await calCard.evaluate((el) => el.classList.contains('sb-size-expanded'));
+    if (!isExpanded) {
+      await calCard.locator('.sb-collapse-toggle').click();
+    }
+
+    await expect(calCard.locator('.sb-calendar-not-configured')).toBeVisible({ timeout: 5000 });
+    await expect(calCard).toContainText('Calendar not configured');
+
+    await page.close();
+  });
+
+  test('music widget jumps to playing tab without "tabs" permission and recovers when tab closes', async () => {
+    const sw = await getServiceWorker();
+    expect(sw).toBeDefined();
+
+    const beforeA = await sw!.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.id));
+    const pageA = await context.newPage();
+    await pageA.goto(`${serverBaseUrl}/media-a`);
+    await expect(pageA.locator('slimbar-root')).toBeVisible({ timeout: 15000 });
+    const afterA = await sw!.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.id));
+    const pageATabId = afterA.find((id): id is number => typeof id === 'number' && !beforeA.includes(id))!;
+
+    const pageB = await context.newPage();
+    await pageB.goto(`${serverBaseUrl}/media-b`);
+    await expect(pageB.locator('slimbar-root')).toBeVisible({ timeout: 15000 });
+    const afterB = await sw!.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.id));
+    const pageBTabId = afterB.find((id): id is number => typeof id === 'number' && !afterA.includes(id))!;
+
+    const tabIds = { first: pageATabId, second: pageBTabId };
+    expect(tabIds.first).toBeDefined();
+    expect(tabIds.second).toBeDefined();
+    expect(tabIds.first).not.toBe(tabIds.second);
+
+    await sw!.evaluate(async ({ first, second }) => {
+      const now = Date.now();
+      await chrome.storage.session.set({
+        mediaByTab: {
+          [first]: {
+            sourceAppId: String(first),
+            sourceAppName: 'youtube',
+            title: 'YouTube Focus Mix',
+            artist: 'Channel A',
+            artwork: null,
+            playing: true,
+            volume: 0.8,
+            currentTime: 10,
+            duration: 300,
+            updatedAt: now,
+            lastPlayedAt: now,
+          },
+          [second]: {
+            sourceAppId: String(second),
+            sourceAppName: 'spotify',
+            title: 'Spotify Paused Track',
+            artist: 'Artist B',
+            artwork: null,
+            playing: false,
+            volume: 1,
+            currentTime: 5,
+            duration: 200,
+            updatedAt: now - 5000,
+            lastPlayedAt: now - 5000,
+          },
+        },
+      });
+      // Broadcast active media update
+      const tabs = await chrome.tabs.query({});
+      for (const t of tabs) {
+        if (t.id) {
+          chrome.tabs.sendMessage(t.id, {
+            type: 'ACTIVE_MEDIA_CHANGED',
+            state: {
+              sourceAppId: String(first),
+              sourceAppName: 'youtube',
+              title: 'YouTube Focus Mix',
+              artist: 'Channel A',
+              artwork: null,
+              playing: true,
+              volume: 0.8,
+              currentTime: 10,
+              duration: 300,
+              updatedAt: now,
+              lastPlayedAt: now,
+            },
+          }).catch(() => {});
+        }
+      }
+    }, tabIds);
+
+    // Bring pageB to front, expand dock, click "Go to source app" (jump to tab A)
+    await pageB.bringToFront();
+    await pageB.locator('slimbar-root #expand-btn').click();
+    const musicCard = pageB.locator('slimbar-root [data-widget-id="music"]');
+    await expect(musicCard).toContainText('YouTube Focus Mix', { timeout: 5000 });
+
+    const focusBtn = musicCard.locator('#dock-music-focus-source');
+    await focusBtn.click();
+
+    // Verify pageA is now the active tab in Chromium without "tabs" permission
+    await expect
+      .poll(async () => {
+        return sw!.evaluate(async () => {
+          const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+          return active?.id ?? null;
+        });
+      })
+      .toBe(tabIds.first);
+
+    // Close pageA and verify mediaByTab cleans up tabIds.first cleanly
+    await pageA.close();
+    await expect
+      .poll(async () => {
+        return sw!.evaluate(async (closedId) => {
+          const res = await chrome.storage.session.get('mediaByTab');
+          return res?.mediaByTab?.[closedId] ?? null;
+        }, tabIds.first);
+      }, { timeout: 5000 })
+      .toBeNull();
+
+    await pageB.close();
+  });
+
+  test('pomodoro timer alarm and timestamp persist across page close and reopen', async () => {
+    const sw = await getServiceWorker();
+    expect(sw).toBeDefined();
+
+    const page1 = await context.newPage();
+    await page1.goto(`${serverBaseUrl}/site-one`);
+    await page1.locator('slimbar-root #expand-btn').click();
+
+    const pomodoroCard = page1.locator('slimbar-root [data-widget-id="pomodoro"]');
+    await expect(pomodoroCard).toBeVisible({ timeout: 10000 });
+    const isExpanded = await pomodoroCard.evaluate((el) => el.classList.contains('sb-size-expanded'));
+    if (!isExpanded) {
+      await pomodoroCard.locator('.sb-collapse-toggle').click();
+    }
+
+    await pomodoroCard.locator('button[aria-label="Start timer"]').click();
+    await expect(pomodoroCard.locator('button[aria-label="Pause timer"]')).toBeVisible({ timeout: 5000 });
+
+    // Confirm chrome.alarms created pomodoro-end alarm
+    const alarmExists = await sw!.evaluate(async () => {
+      const a = await chrome.alarms.get('pomodoro-end');
+      return Boolean(a && a.scheduledTime > Date.now());
+    });
+    expect(alarmExists).toBe(true);
+
+    // Close page1 completely and open a fresh page2
+    await page1.close();
+
+    const page2 = await context.newPage();
+    await page2.goto(`${serverBaseUrl}/site-two`);
+    await page2.locator('slimbar-root #expand-btn').click();
+    const pomodoroCard2 = page2.locator('slimbar-root [data-widget-id="pomodoro"]');
+    const isExpanded2 = await pomodoroCard2.evaluate((el) => el.classList.contains('sb-size-expanded'));
+    if (!isExpanded2) {
+      await pomodoroCard2.locator('.sb-collapse-toggle').click();
+    }
+
+    // Should still be running ("Pause timer" visible, not reset to Start)
+    await expect(pomodoroCard2.locator('button[aria-label="Pause timer"]')).toBeVisible({ timeout: 5000 });
+    await pomodoroCard2.locator('button[aria-label="Pause timer"]').click();
+
+    await page2.close();
   });
 });

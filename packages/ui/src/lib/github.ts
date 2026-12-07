@@ -1,5 +1,6 @@
 import { GitHubCache } from '@slimbar/shared';
 import { getPreviousDayKey, toDayKey } from './counters';
+import { getActiveHttpPort } from './http';
 import { getGitHubCache, setGitHubCache } from './storage';
 
 export const GITHUB_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -18,28 +19,6 @@ export interface GitHubStreakResult {
   isOffline?: boolean;
   rateLimited?: boolean;
   error?: string;
-}
-
-/**
- * Checks if the platform has permission to contact api.github.com.
- */
-export async function hasGitHubPermission(): Promise<boolean> {
-  const globalMock = (globalThis as any).mockPermissions;
-  if (globalMock && typeof globalMock.contains === 'function') {
-    return globalMock.contains({ origins: ['https://api.github.com/*'] });
-  }
-  return true;
-}
-
-/**
- * Requests user approval for the optional api.github.com permission.
- */
-export async function requestGitHubPermission(): Promise<boolean> {
-  const globalMock = (globalThis as any).mockPermissions;
-  if (globalMock && typeof globalMock.request === 'function') {
-    return globalMock.request({ origins: ['https://api.github.com/*'] });
-  }
-  return true;
 }
 
 /**
@@ -136,12 +115,14 @@ export function parseEventsToContributionDays(events: any[]): ContributionDay[] 
   const dayMap: Record<string, number> = {};
 
   for (const ev of events) {
-    if (!ev || !ev.created_at) continue;
+    if (!ev || typeof ev !== 'object' || typeof ev.created_at !== 'string') continue;
     const dateKey = ev.created_at.slice(0, 10); // YYYY-MM-DD
 
     // Count contribution-eligible events: PushEvent, CreateEvent, PullRequestEvent, IssuesEvent
     if (ev.type === 'PushEvent') {
-      const commits = ev.payload?.commits?.length || 1;
+      const commits = Array.isArray(ev.payload?.commits) && ev.payload.commits.length > 0
+        ? ev.payload.commits.length
+        : 1;
       dayMap[dateKey] = (dayMap[dateKey] || 0) + commits;
     } else if (
       ev.type === 'PullRequestEvent' ||
@@ -156,32 +137,26 @@ export function parseEventsToContributionDays(events: any[]): ContributionDay[] 
   return Object.entries(dayMap).map(([date, count]) => ({ date, count }));
 }
 
+interface FetchContributionsResult {
+  days: ContributionDay[];
+  total?: number;
+  rateLimited?: boolean;
+  resetTime?: number;
+  error?: string;
+  userNotFound?: boolean;
+}
+
 /**
  * Fetches contribution calendar via GitHub's official GraphQL API (requires user token).
  */
 async function fetchGraphQLContributions(
   username: string,
   token: string
-): Promise<{ days: ContributionDay[]; total: number } | null> {
-  const query = `
-    query($login: String!) {
-      user(login: $login) {
-        contributionsCollection {
-          contributionCalendar {
-            totalContributions
-            weeks {
-              contributionDays {
-                contributionCount
-                date
-              }
-            }
-          }
-        }
-      }
-    }
-  `;
+): Promise<FetchContributionsResult> {
+  const query =
+    'query($login: String!) { user(login: $login) { contributionsCollection { contributionCalendar { totalContributions weeks { contributionDays { contributionCount date } } } } } }';
 
-  const res = await fetch('https://api.github.com/graphql', {
+  const res = await getActiveHttpPort().fetch('https://api.github.com/graphql', {
     method: 'POST',
     headers: {
       Authorization: `bearer ${token.trim()}`,
@@ -191,21 +166,45 @@ async function fetchGraphQLContributions(
     body: JSON.stringify({ query, variables: { login: username.trim() } }),
   });
 
+  if (res.status === 401) {
+    return { days: [], error: 'GitHub token is invalid or expired.' };
+  }
+  if (res.status === 403 || res.status === 429) {
+    const remaining = res.headers?.get?.('x-ratelimit-remaining');
+    if (remaining === '0' || res.status === 429) {
+      return { days: [], rateLimited: true, error: 'GitHub API rate limit reached.' };
+    }
+    return { days: [], error: 'GitHub token lacks permission or access was denied.' };
+  }
   if (!res.ok) {
-    const errorText = await res.text();
-    console.warn('[SlimBar] GitHub GraphQL error:', res.status, errorText);
-    return null;
+    return { days: [], error: `GitHub GraphQL error (HTTP ${res.status}).` };
   }
 
-  const json = await res.json();
+  let json: any;
+  try {
+    json = await res.json();
+  } catch {
+    return { days: [], error: 'Unexpected response format from GitHub API.' };
+  }
+
+  if (Array.isArray(json?.errors) && json.errors.length > 0) {
+    const notFound = json.errors.some((e: any) => e?.type === 'NOT_FOUND');
+    if (notFound) {
+      return { days: [], userNotFound: true, error: `GitHub user "${username}" not found.` };
+    }
+    return { days: [], error: json.errors[0]?.message || 'GitHub GraphQL returned an error.' };
+  }
+
   const calendar = json?.data?.user?.contributionsCollection?.contributionCalendar;
-  if (!calendar) return null;
+  if (!calendar || !Array.isArray(calendar.weeks)) {
+    return { days: [], error: 'Unexpected response format from GitHub API.' };
+  }
 
   const days: ContributionDay[] = [];
-  if (Array.isArray(calendar.weeks)) {
-    for (const week of calendar.weeks) {
-      if (Array.isArray(week.contributionDays)) {
-        for (const day of week.contributionDays) {
+  for (const week of calendar.weeks) {
+    if (Array.isArray(week?.contributionDays)) {
+      for (const day of week.contributionDays) {
+        if (day && typeof day.date === 'string') {
           days.push({
             date: day.date,
             count: Number(day.contributionCount) || 0,
@@ -215,38 +214,74 @@ async function fetchGraphQLContributions(
     }
   }
 
-  return { days, total: Number(calendar.totalContributions) || days.reduce((a, b) => a + b.count, 0) };
+  return {
+    days,
+    total: Number(calendar.totalContributions) || days.reduce((a, b) => a + b.count, 0),
+  };
 }
 
 /**
  * Fetches public events via GitHub REST API with rate-limit tracking (when no token provided).
  */
-async function fetchRestContributions(
-  username: string
-): Promise<{ days: ContributionDay[]; rateLimited?: boolean; resetTime?: number } | null> {
-  const res = await fetch(`https://api.github.com/users/${encodeURIComponent(username.trim())}/events/public?per_page=100`, {
-    headers: {
-      Accept: 'application/vnd.github.v3+json',
-      'User-Agent': 'SlimBar-Smart-Sidebar',
-    },
-  });
+async function fetchRestContributions(username: string): Promise<FetchContributionsResult> {
+  const res = await getActiveHttpPort().fetch(
+    `https://api.github.com/users/${encodeURIComponent(username.trim())}/events/public?per_page=100`,
+    {
+      headers: {
+        Accept: 'application/vnd.github.v3+json',
+        'User-Agent': 'SlimBar-Smart-Sidebar',
+      },
+    }
+  );
 
   // Rate limit tracking
-  const remaining = res.headers.get('x-ratelimit-remaining');
-  const reset = res.headers.get('x-ratelimit-reset');
+  const remaining = res.headers?.get?.('x-ratelimit-remaining');
+  const reset = res.headers?.get?.('x-ratelimit-reset');
   const resetTime = reset ? Number(reset) * 1000 : Date.now() + 60 * 60 * 1000;
 
-  if (res.status === 403 || remaining === '0') {
+  if (res.status === 403 || res.status === 429 || remaining === '0') {
     console.warn('[SlimBar] GitHub REST rate limit reached. Reset at:', new Date(resetTime).toLocaleTimeString());
-    return { days: [], rateLimited: true, resetTime };
+    return {
+      days: [],
+      rateLimited: true,
+      resetTime,
+      error: 'GitHub API rate limit reached. Add a Personal Access Token or try again later.',
+    };
+  }
+
+  if (res.status === 404) {
+    return {
+      days: [],
+      userNotFound: true,
+      error: `GitHub user "${username}" not found.`,
+    };
   }
 
   if (!res.ok) {
     console.warn('[SlimBar] GitHub REST error:', res.status);
-    return null;
+    return {
+      days: [],
+      error: `GitHub returned an error (HTTP ${res.status}).`,
+    };
   }
 
-  const events = await res.json();
+  let events: unknown;
+  try {
+    events = await res.json();
+  } catch {
+    return {
+      days: [],
+      error: 'Unexpected response format from GitHub API.',
+    };
+  }
+
+  if (!Array.isArray(events)) {
+    return {
+      days: [],
+      error: 'Unexpected response format from GitHub API.',
+    };
+  }
+
   const days = parseEventsToContributionDays(events);
   return { days, rateLimited: false };
 }
@@ -272,13 +307,13 @@ export async function getGitHubStats(
   }
 
   const cached = await getGitHubCache();
+  const hasMatchingCache =
+    Boolean(cached && cached.username.toLowerCase() === cleanUsername.toLowerCase() && cached.fetchedAt > 0);
 
   // Return cached result if fresh and not forcing refresh
   if (
     !forceRefresh &&
-    cached &&
-    cached.username.toLowerCase() === cleanUsername.toLowerCase() &&
-    cached.fetchedAt > 0 &&
+    hasMatchingCache &&
     Date.now() - cached.fetchedAt < GITHUB_CACHE_TTL_MS
   ) {
     return {
@@ -290,14 +325,13 @@ export async function getGitHubStats(
     };
   }
 
-  // Check optional permission before network call
-  const hasPerm = await hasGitHubPermission();
-  if (!hasPerm) {
-    // Return cache if available, else permission error
-    if (cached && cached.username.toLowerCase() === cleanUsername.toLowerCase()) {
+  // Offline fast-path
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (hasMatchingCache) {
       return {
         ...cached,
         isOffline: true,
+        error: 'Offline mode — showing cached GitHub stats.',
       };
     }
     return {
@@ -306,33 +340,36 @@ export async function getGitHubStats(
       longestStreak: 0,
       totalContributions: 0,
       fetchedAt: 0,
-      error: 'Permission required for api.github.com',
+      isOffline: true,
+      error: 'You are offline. Check your internet connection.',
     };
   }
 
   try {
     let days: ContributionDay[] = [];
     let totalOverride: number | undefined;
+    let lastError: string | undefined;
 
     // 1. Try GraphQL if user provided a token
     if (token && token.trim()) {
       const gqlRes = await fetchGraphQLContributions(cleanUsername, token);
-      if (gqlRes) {
-        days = gqlRes.days;
-        totalOverride = gqlRes.total;
+      if (gqlRes.userNotFound) {
+        return {
+          username: cleanUsername,
+          currentStreak: 0,
+          longestStreak: 0,
+          totalContributions: 0,
+          fetchedAt: 0,
+          error: gqlRes.error,
+        };
       }
-    }
-
-    // 2. If no token or GraphQL failed, use REST API
-    if (days.length === 0) {
-      const restRes = await fetchRestContributions(cleanUsername);
-      if (restRes?.rateLimited) {
-        // Respect X-RateLimit-Remaining and back off to cache
-        if (cached && cached.username.toLowerCase() === cleanUsername.toLowerCase()) {
+      if (gqlRes.rateLimited) {
+        if (hasMatchingCache) {
           return {
             ...cached,
             isOffline: true,
             rateLimited: true,
+            error: gqlRes.error,
           };
         }
         return {
@@ -342,55 +379,98 @@ export async function getGitHubStats(
           totalContributions: 0,
           fetchedAt: 0,
           rateLimited: true,
-          error: 'GitHub API rate limit reached. Add a personal access token in widget settings for unlimited access.',
+          error: gqlRes.error,
         };
       }
-      if (restRes && Array.isArray(restRes.days)) {
+      if (!gqlRes.error && gqlRes.days.length > 0) {
+        days = gqlRes.days;
+        totalOverride = gqlRes.total;
+      } else if (gqlRes.error) {
+        lastError = gqlRes.error;
+      }
+    }
+
+    // 2. If no token or GraphQL didn't return data, try REST API
+    if (days.length === 0 && !lastError) {
+      const restRes = await fetchRestContributions(cleanUsername);
+      if (restRes.userNotFound) {
+        return {
+          username: cleanUsername,
+          currentStreak: 0,
+          longestStreak: 0,
+          totalContributions: 0,
+          fetchedAt: 0,
+          error: restRes.error,
+        };
+      }
+      if (restRes.rateLimited) {
+        if (hasMatchingCache) {
+          return {
+            ...cached,
+            isOffline: true,
+            rateLimited: true,
+            error: restRes.error,
+          };
+        }
+        return {
+          username: cleanUsername,
+          currentStreak: 0,
+          longestStreak: 0,
+          totalContributions: 0,
+          fetchedAt: 0,
+          rateLimited: true,
+          error: restRes.error,
+        };
+      }
+      if (restRes.error) {
+        lastError = restRes.error;
+      } else {
         days = restRes.days;
       }
     }
 
-    if (days.length > 0) {
-      const stats = calculateStreakFromDays(days);
-      const total = totalOverride !== undefined ? totalOverride : stats.totalContributions;
-
-      const newCache: GitHubCache = {
+    if (lastError) {
+      if (hasMatchingCache) {
+        return {
+          ...cached,
+          isOffline: true,
+          error: lastError,
+        };
+      }
+      return {
         username: cleanUsername,
-        currentStreak: stats.currentStreak,
-        longestStreak: stats.longestStreak,
-        totalContributions: total,
-        fetchedAt: Date.now(),
-        token: token ? token.trim() : undefined,
-      };
-
-      await setGitHubCache(newCache);
-
-      return {
-        ...newCache,
+        currentStreak: 0,
+        longestStreak: 0,
+        totalContributions: 0,
+        fetchedAt: 0,
+        error: lastError,
       };
     }
 
-    // If no days retrieved but cached data exists, fall back to cache
-    if (cached && cached.username.toLowerCase() === cleanUsername.toLowerCase()) {
-      return {
-        ...cached,
-        isOffline: true,
-      };
-    }
+    const stats = calculateStreakFromDays(days);
+    const total = totalOverride !== undefined ? totalOverride : stats.totalContributions;
+
+    const newCache: GitHubCache = {
+      username: cleanUsername,
+      currentStreak: stats.currentStreak,
+      longestStreak: stats.longestStreak,
+      totalContributions: total,
+      fetchedAt: Date.now(),
+      token: token ? token.trim() : undefined,
+    };
+
+    await setGitHubCache(newCache);
 
     return {
-      username: cleanUsername,
-      currentStreak: 0,
-      longestStreak: 0,
-      totalContributions: 0,
-      fetchedAt: Date.now(),
+      ...newCache,
     };
   } catch (err) {
     console.warn('[SlimBar] Network error fetching GitHub stats, using cache fallback:', err);
-    if (cached && cached.username.toLowerCase() === cleanUsername.toLowerCase()) {
+    if (hasMatchingCache) {
       return {
         ...cached,
         isOffline: true,
+        error: 'Network error — showing cached GitHub stats.',
       };
     }
 
@@ -405,4 +485,3 @@ export async function getGitHubStats(
     };
   }
 }
-

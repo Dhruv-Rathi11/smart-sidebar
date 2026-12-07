@@ -1,5 +1,5 @@
 import { h, render } from 'preact';
-import { MediaCmd, MediaState, Msg, Settings, LayoutSync, DEFAULT_LAYOUT, WidgetSize } from '@slimbar/shared';
+import { MediaCmd, MediaState, Msg, Settings, LayoutSync, DEFAULT_LAYOUT, WidgetSize, sanitizeArtworkUrl, sanitizeMediaText } from '@slimbar/shared';
 import { getSettings, isSiteDisabled, watchSettings, getLayout, setLayout, watchLayout } from '../lib/storage';
 import { getEnabledWidgets, WidgetFrame, PlatformProvider, recordBarExpand } from '@slimbar/ui';
 import { createChromePlatformPorts, ChromeMediaPort } from '../platform';
@@ -683,7 +683,10 @@ export function mountBar(
 
   const dockTitle = document.createElement('div');
   dockTitle.className = 'sb-dock-title';
-  dockTitle.innerHTML = '<span>⚡</span> SlimBar';
+  const dockBolt = document.createElement('span');
+  dockBolt.textContent = '⚡';
+  dockTitle.appendChild(dockBolt);
+  dockTitle.appendChild(document.createTextNode(' SlimBar'));
 
   // Profile Switcher (Study, Work, Chill)
   const profileSwitcher = document.createElement('div');
@@ -697,7 +700,7 @@ export function mountBar(
   ];
 
   function updateProfileButtons() {
-    profileSwitcher.innerHTML = '';
+    profileSwitcher.replaceChildren();
     const activeProf = currentLayout.profile || 'study';
 
     PROFILES.forEach((p) => {
@@ -755,10 +758,6 @@ export function mountBar(
   // Layout state and Preact rendering
   let currentLayout: LayoutSync = DEFAULT_LAYOUT;
   const chromePlatform = createChromePlatformPorts(activeMedia);
-  import('@slimbar/ui').then(({ setActiveStoragePort, setActiveSchedulerPort }) => {
-    setActiveStoragePort(chromePlatform.storage);
-    setActiveSchedulerPort(chromePlatform.scheduler);
-  });
 
   function renderDockWidgets() {
     const enabledWidgets = getEnabledWidgets(currentLayout, currentLayout.profile);
@@ -863,11 +862,15 @@ export function mountBar(
   // 5. Update collapsed strip media controls
   function updateCollapsedMediaUI() {
     try {
-      musicBtn.innerHTML = '';
+      musicBtn.replaceChildren();
       if (activeMedia) {
-        if (activeMedia.artwork) {
+        const safeArtwork = sanitizeArtworkUrl(activeMedia.artwork);
+        const safeTitle = sanitizeMediaText(activeMedia.title) || 'Track';
+        const safeArtist = sanitizeMediaText(activeMedia.artist) || 'Unknown';
+
+        if (safeArtwork) {
           const thumb = document.createElement('img');
-          thumb.src = activeMedia.artwork;
+          thumb.src = safeArtwork;
           thumb.alt = '';
           thumb.className = 'slimbar-thumb-img';
           musicBtn.appendChild(thumb);
@@ -879,9 +882,9 @@ export function mountBar(
 
         musicBtn.setAttribute(
           'aria-label',
-          `Music: ${activeMedia.title || 'Track'} - Toggle dock`
+          `Music: ${safeTitle} - Toggle dock`
         );
-        musicBtn.setAttribute('title', `${activeMedia.title || 'Playing'} - ${activeMedia.artist || 'Unknown'}`);
+        musicBtn.setAttribute('title', `${sanitizeMediaText(activeMedia.title) || 'Playing'} - ${safeArtist}`);
 
         collapsedPlayBtn.textContent = activeMedia.playing ? '⏸' : '▶';
         collapsedPlayBtn.setAttribute('aria-label', activeMedia.playing ? 'Pause' : 'Play');
