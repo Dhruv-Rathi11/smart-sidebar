@@ -143,8 +143,8 @@ importers:
         specifier: ^5.9.6
         version: 5.10.0
       lucide-preact:
-        specifier: ^0.460.0
-        version: 0.460.0(preact@10.29.8)
+        specifier: ^1.79.0
+        version: 1.79.0(preact@10.29.8)
       preact:
         specifier: ^10.25.4
         version: 10.29.8
@@ -218,8 +218,8 @@ importers:
         specifier: ^5.9.6
         version: 5.10.0
       lucide-preact:
-        specifier: ^0.460.0
-        version: 0.460.0(preact@10.29.8)
+        specifier: ^1.79.0
+        version: 1.79.0(preact@10.29.8)
       preact:
         specifier: ^10.25.4
         version: 10.29.8
@@ -3946,10 +3946,10 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-preact@0.460.0:
-    resolution: {integrity: sha512-5wjHmK5PZrCg4wjlRUZOyhNSnUEMNW42f4fIn11s0K5COeSQpRLuPaH+QFrjz+1Me5DBgfBBL528rgD9ClFqCA==}
+  lucide-preact@1.79.0:
+    resolution: {integrity: sha512-d8y4797GIJkZaEdAeOFQf9Oj1x2qvNYjyRveo/v4e+t5PhFmB/CjFWXj4WCh15HwHTInBji+W3Piejkbh8x/GA==}
     peerDependencies:
-      preact: ^10.5.13
+      preact: ^10.27.2 || ^11.0.0-0
 
   magic-string@0.25.9:
     resolution: {integrity: sha512-RmF0AsMzgt25qzqqLc1+MbHmhdx0ojF2Fvs4XnOqz2ZOBXzzkEwc/dJQZCYHAn7v1jbVOjAZfK8msRn4BxO4VQ==}
@@ -9067,7 +9067,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-preact@0.460.0(preact@10.29.8):
+  lucide-preact@1.79.0(preact@10.29.8):
     dependencies:
       preact: 10.29.8
 
