@@ -20,7 +20,7 @@
     "@slimbar/shared": "workspace:*",
     "@slimbar/ui": "workspace:*",
     "clsx": "^2.1.1",
-    "jose": "^5.9.6",
+    "jose": "^6.2.18",
     "lucide-preact": "^0.460.0",
     "preact": "^10.25.4",
     "zod": "^3.24.1",
