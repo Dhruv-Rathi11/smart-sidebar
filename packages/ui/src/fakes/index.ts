@@ -10,6 +10,10 @@ import type {
   AuthPort,
   ShortcutPort,
   HttpPort,
+  StatsPort,
+  StatsResult,
+  LeetCodeStatsData,
+  GitHubStatsData,
   PlatformInfo,
 } from '@slimbar/shared';
 import type { PlatformPorts } from '../platform/PlatformContext';
@@ -266,6 +270,69 @@ export class FakeHttpPort implements HttpPort {
   }
 }
 
+export class FakeStatsPort implements StatsPort {
+  private leetCodeHandler: (
+    username: string,
+    options?: { forceRefresh?: boolean },
+  ) => Promise<StatsResult<LeetCodeStatsData>>;
+  private gitHubHandler: (
+    username: string,
+    options?: { token?: string; forceRefresh?: boolean },
+  ) => Promise<StatsResult<GitHubStatsData>>;
+
+  constructor(options?: {
+    getLeetCodeStats?: (
+      username: string,
+      opts?: { forceRefresh?: boolean },
+    ) => Promise<StatsResult<LeetCodeStatsData>>;
+    getGitHubStats?: (
+      username: string,
+      opts?: { token?: string; forceRefresh?: boolean },
+    ) => Promise<StatsResult<GitHubStatsData>>;
+  }) {
+    this.leetCodeHandler =
+      options?.getLeetCodeStats ||
+      (async (username) => ({
+        ok: true,
+        data: {
+          username,
+          solved: 42,
+          easy: 20,
+          medium: 18,
+          hard: 4,
+          streak: 3,
+          fetchedAt: Date.now(),
+        },
+      }));
+    this.gitHubHandler =
+      options?.getGitHubStats ||
+      (async (username) => ({
+        ok: true,
+        data: {
+          username,
+          currentStreak: 5,
+          longestStreak: 12,
+          totalContributions: 120,
+          fetchedAt: Date.now(),
+        },
+      }));
+  }
+
+  getLeetCodeStats(
+    username: string,
+    options?: { forceRefresh?: boolean },
+  ): Promise<StatsResult<LeetCodeStatsData>> {
+    return this.leetCodeHandler(username, options);
+  }
+
+  getGitHubStats(
+    username: string,
+    options?: { token?: string; forceRefresh?: boolean },
+  ): Promise<StatsResult<GitHubStatsData>> {
+    return this.gitHubHandler(username, options);
+  }
+}
+
 export function createFakePlatformPorts(overrides: Partial<PlatformPorts> = {}): PlatformPorts {
   return {
     storage: new FakeStoragePort(),
@@ -276,6 +343,7 @@ export function createFakePlatformPorts(overrides: Partial<PlatformPorts> = {}):
     auth: new FakeAuthPort(),
     shortcuts: new FakeShortcutPort(),
     http: new FakeHttpPort(),
+    stats: new FakeStatsPort(),
     info: {
       kind: 'desktop',
       os: 'win32',

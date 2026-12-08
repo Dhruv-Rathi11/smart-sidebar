@@ -464,8 +464,7 @@ export async function getGitHubStats(
     return {
       ...newCache,
     };
-  } catch (err) {
-    console.warn('[SlimBar] Network error fetching GitHub stats, using cache fallback:', err);
+  } catch {
     if (hasMatchingCache) {
       return {
         ...cached,

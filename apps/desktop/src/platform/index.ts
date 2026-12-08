@@ -11,12 +11,20 @@ import type {
   AuthPort,
   ShortcutPort,
   HttpPort,
+  StatsPort,
+  StatsResult,
+  LeetCodeStatsData,
+  GitHubStatsData,
   PlatformInfo,
   MediaState,
   MediaCmd,
   MediaCapabilities,
 } from '@slimbar/shared';
-import type { PlatformPorts } from '@slimbar/ui';
+import {
+  type PlatformPorts,
+  getGitHubStats,
+  defaultLeetCodeProvider,
+} from '@slimbar/ui';
 
 // ============================================================================
 // 1. StoragePort
@@ -419,6 +427,60 @@ export class DesktopHttpPort implements HttpPort {
   }
 }
 
+export class DesktopStatsPort implements StatsPort {
+  async getLeetCodeStats(
+    username: string,
+    _options?: { forceRefresh?: boolean },
+  ): Promise<StatsResult<LeetCodeStatsData>> {
+    const trimmed = username.trim();
+    if (!trimmed) return { ok: false, error: 'no_username' };
+    try {
+      const stats = await defaultLeetCodeProvider.getStats(trimmed);
+      if (!stats) return { ok: false, error: 'network' };
+      return {
+        ok: true,
+        data: {
+          username: trimmed,
+          solved: stats.solved,
+          easy: stats.easy ?? 0,
+          medium: stats.medium ?? 0,
+          hard: stats.hard ?? 0,
+          streak: stats.streak,
+          fetchedAt: Date.now(),
+        },
+      };
+    } catch {
+      return { ok: false, error: 'network' };
+    }
+  }
+
+  async getGitHubStats(
+    username: string,
+    options?: { token?: string; forceRefresh?: boolean },
+  ): Promise<StatsResult<GitHubStatsData>> {
+    const trimmed = username.trim();
+    if (!trimmed) return { ok: false, error: 'no_username' };
+    try {
+      const res = await getGitHubStats(trimmed, options?.token, Boolean(options?.forceRefresh));
+      if (res.rateLimited) return { ok: false, error: 'rate_limited' };
+      if (res.isOffline) return { ok: false, error: 'network' };
+      if (res.error) return { ok: false, error: 'not_found' };
+      return {
+        ok: true,
+        data: {
+          username: res.username,
+          currentStreak: res.currentStreak,
+          longestStreak: res.longestStreak,
+          totalContributions: res.totalContributions,
+          fetchedAt: res.fetchedAt,
+        },
+      };
+    } catch {
+      return { ok: false, error: 'network' };
+    }
+  }
+}
+
 // ============================================================================
 // 9. PlatformInfo
 // ============================================================================
@@ -438,6 +500,7 @@ export function createDesktopPorts(): PlatformPorts {
   const auth = new DesktopAuthPort(secrets);
   const shortcut = new DesktopShortcutPort();
   const http = new DesktopHttpPort();
+  const stats = new DesktopStatsPort();
 
   return {
     storage,
@@ -448,6 +511,7 @@ export function createDesktopPorts(): PlatformPorts {
     auth,
     shortcuts: shortcut,
     http,
+    stats,
     info: desktopPlatformInfo,
   };
 }

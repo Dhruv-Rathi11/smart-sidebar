@@ -13,6 +13,7 @@ let activeMedia: MediaState | null = null;
 
 let expandTimeout: ReturnType<typeof setTimeout> | null = null;
 let collapseTimeout: ReturnType<typeof setTimeout> | null = null;
+let dockRenderCallback: (() => void) | null = null;
 
 export function toggleBar(): void {
   if (!barElement) return;
@@ -23,20 +24,25 @@ export function toggleBar(): void {
     barElement.classList.add('hidden');
     if (dockElement) {
       dockElement.classList.add('collapsed');
-      isDockOpen = false;
+      if (isDockOpen) {
+        isDockOpen = false;
+        dockRenderCallback?.();
+      }
     }
   }
 }
 
 export function toggleDock(force?: boolean): void {
   if (!dockElement) return;
-  isDockOpen = force !== undefined ? force : !isDockOpen;
+  const nextOpen = force !== undefined ? force : !isDockOpen;
+  isDockOpen = nextOpen;
   if (isDockOpen) {
     dockElement.classList.remove('collapsed');
     recordBarExpand().catch(() => {});
   } else {
     dockElement.classList.add('collapsed');
   }
+  dockRenderCallback?.();
 }
 
 export function getActiveMedia(): MediaState | null {
@@ -768,7 +774,7 @@ export function mountBar(
     render(
       h(
         PlatformProvider,
-        { platform: chromePlatform },
+        { platform: { ...chromePlatform, isDockExpanded: isDockOpen } },
         h(
           'div',
           {
@@ -791,6 +797,7 @@ export function mountBar(
   }
 
   // Initial render of widgets from registry
+  dockRenderCallback = renderDockWidgets;
   updateProfileButtons();
   renderDockWidgets();
 

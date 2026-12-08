@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
-import { LeetCodeState } from '@slimbar/shared';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { LeetCodeState, type StatsErrorCode } from '@slimbar/shared';
 import { WidgetProps } from '../registry/types';
 import {
   incrementLeetCodeSolved,
@@ -8,11 +8,35 @@ import {
   getEffectiveLeetCodeStreak,
   ProblemDifficulty,
 } from '../lib/leetcode/manual';
-import { defaultLeetCodeProvider, LEETCODE_CACHE_TTL_MS } from '../lib/leetcode/provider';
+import { useDockExpanded, useStats } from '../platform/PlatformContext';
 import { getLeetCodeState, setLeetCodeState, watchLeetCodeState } from '../lib/storage';
 import { toDayKey } from '../lib/counters';
 
+const LEETCODE_UI_CACHE_TTL_MS = 30 * 60 * 1000;
+const MANUAL_REFRESH_COOLDOWN_MS = 60_000;
+
+function formatLeetCodeError(error: StatsErrorCode, hasCachedStats: boolean): string {
+  switch (error) {
+    case 'no_username':
+      return 'Add your username to enable auto-sync. Manual mode active.';
+    case 'invalid_username':
+      return 'Invalid LeetCode username. Using manual mode.';
+    case 'not_found':
+      return 'User not found on LeetCode. Using manual mode.';
+    case 'rate_limited':
+      return hasCachedStats
+        ? 'Temporarily rate-limited — showing cached stats.'
+        : 'Temporarily rate-limited. Using manual mode.';
+    default:
+      return hasCachedStats
+        ? 'Temporarily unavailable — showing cached stats.'
+        : 'Temporarily unavailable. Using manual mode.';
+  }
+}
+
 export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
+  const statsPort = useStats();
+  const isDockExpanded = useDockExpanded();
   const [state, setState] = useState<LeetCodeState>({
     username: '',
     mode: 'manual',
@@ -32,10 +56,11 @@ export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
   const [targetInput, setTargetInput] = useState(3);
   const [usernameInput, setUsernameInput] = useState('');
   const [modeInput, setModeInput] = useState<'manual' | 'experimental'>('manual');
+  const lastManualRefreshRef = useRef<number>(0);
 
   const todayKey = toDayKey();
 
-  // Load from local storage
+  // Load from local storage and sync only when bar is expanded
   useEffect(() => {
     let isMounted = true;
 
@@ -52,9 +77,12 @@ export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
         setUsernameInput(loaded.username || '');
         setModeInput(loaded.mode || 'manual');
 
-        // If experimental mode enabled and username set, try auto-sync
-        if (loaded.mode === 'experimental' && loaded.username?.trim()) {
-          attemptExperimentalSync(loaded);
+        if (isDockExpanded && loaded.mode === 'experimental') {
+          if (loaded.username?.trim()) {
+            attemptExperimentalSync(normalized, false);
+          } else {
+            setSyncError('Add your username');
+          }
         }
       }
     });
@@ -69,38 +97,75 @@ export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
       isMounted = false;
       if (typeof unwatch === 'function') unwatch();
     };
-  }, []);
+  }, [isDockExpanded, statsPort]);
 
   const attemptExperimentalSync = async (currentState: LeetCodeState, force = false) => {
-    if (!currentState.username?.trim()) {
-      setSyncError('Enter a LeetCode username in settings to enable auto-sync.');
+    const cleanUser = currentState.username?.trim();
+    if (!cleanUser) {
+      setSyncError('Add your username');
       return;
     }
 
-    // Check 1h cache
+    if (!force && !isDockExpanded) {
+      return;
+    }
+
+    // Check 30m cache unless manually forcing refresh
     const cacheAge = Date.now() - (currentState.fetchedAt || 0);
-    if (!force && cacheAge < LEETCODE_CACHE_TTL_MS && currentState.totalSolved > 0) {
+    if (!force && cacheAge < LEETCODE_UI_CACHE_TTL_MS && currentState.totalSolved > 0) {
+      return;
+    }
+
+    if (force) {
+      const elapsed = Date.now() - lastManualRefreshRef.current;
+      if (lastManualRefreshRef.current > 0 && elapsed < MANUAL_REFRESH_COOLDOWN_MS) {
+        const waitSec = Math.ceil((MANUAL_REFRESH_COOLDOWN_MS - elapsed) / 1000);
+        setSyncError(`Refresh available in ${waitSec}s.`);
+        return;
+      }
+      lastManualRefreshRef.current = Date.now();
+    }
+
+    if (!statsPort) {
       return;
     }
 
     setSyncing(true);
     setSyncError(null);
     try {
-      const stats = await defaultLeetCodeProvider.getStats(currentState.username);
-      const updated: LeetCodeState = {
-        ...currentState,
-        totalSolved: stats.solved,
-        easySolved: stats.easy ?? currentState.easySolved,
-        mediumSolved: stats.medium ?? currentState.mediumSolved,
-        hardSolved: stats.hard ?? currentState.hardSolved,
-        streak: stats.streak !== undefined ? stats.streak : currentState.streak,
-        fetchedAt: Date.now(),
-      };
-      setState(updated);
-      await setLeetCodeState(updated);
-    } catch (err: any) {
-      // Fall back gracefully to manual counter while surfacing a friendly message
-      setSyncError(err?.message || 'Unable to sync LeetCode stats. Manual counter active.');
+      const res = await statsPort.getLeetCodeStats(cleanUser, { forceRefresh: force });
+      if (res.ok) {
+        const updated: LeetCodeState = {
+          ...currentState,
+          totalSolved: res.data.solved,
+          easySolved: res.data.easy ?? currentState.easySolved,
+          mediumSolved: res.data.medium ?? currentState.mediumSolved,
+          hardSolved: res.data.hard ?? currentState.hardSolved,
+          streak: res.data.streak !== undefined ? res.data.streak : currentState.streak,
+          fetchedAt: res.data.fetchedAt || Date.now(),
+        };
+        setState(updated);
+        if (res.stale) {
+          const mins = Math.max(0, Math.floor((Date.now() - (res.data.fetchedAt || Date.now())) / 60000));
+          setSyncError(
+            mins > 0
+              ? `Temporarily unavailable — updated ${mins}m ago`
+              : 'Temporarily unavailable — showing cached stats',
+          );
+        } else {
+          await setLeetCodeState(updated);
+        }
+      } else {
+        const hasCache = currentState.fetchedAt > 0 && currentState.totalSolved > 0;
+        setSyncError(formatLeetCodeError(res.error, hasCache));
+      }
+    } catch {
+      const hasCache = currentState.fetchedAt > 0 && currentState.totalSolved > 0;
+      setSyncError(
+        hasCache
+          ? 'Temporarily unavailable — showing cached stats.'
+          : 'Temporarily unavailable. Using manual mode.',
+      );
     } finally {
       setSyncing(false);
     }
@@ -129,6 +194,7 @@ export function DevLeetCodeWidget({ size = 'compact' }: WidgetProps) {
 
     setState(updated);
     await setLeetCodeState(updated);
+    lastManualRefreshRef.current = 0;
     setShowSettings(false);
     setSyncError(null);
 

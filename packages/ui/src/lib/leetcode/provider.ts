@@ -38,8 +38,7 @@ export class ExperimentalLeetCodeProvider implements LeetCodeProvider {
           variables: { username: cleanUser },
         }),
       });
-    } catch (err) {
-      console.warn('[SlimBar] Experimental LeetCode fetch failed, falling back to manual mode:', err);
+    } catch {
       throw new Error('Network error reaching LeetCode. Using manual mode.');
     }
 

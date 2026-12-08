@@ -14,92 +14,38 @@ import {
 import { disconnectCalendar, fetchTodayEvents, getToken } from '../lib/calendar';
 import { getManifestOAuthClientId, isGoogleClientIdConfigured } from '../config/oauth';
 import { syncLayout } from '../lib/sync';
+import { fetchGitHub, fetchLeetCode } from '../background/stats';
 
-const ALLOWED_BG_FETCH_HOSTS = new Set([
-  'api.github.com',
-  'leetcode.com',
-  'www.leetcode.com',
-  'leetcode-stats-api.herokuapp.com',
-]);
-
-export async function handleBackgroundHttpFetch(message: {
-  url?: unknown;
-  method?: unknown;
-  headers?: unknown;
-  body?: unknown;
-}): Promise<{
-  ok: boolean;
-  status?: number;
-  statusText?: string;
-  headers?: Record<string, string>;
-  body?: string;
-  networkError?: boolean;
-  message?: string;
-}> {
-  if (typeof message.url !== 'string') {
-    return { ok: false, networkError: true, message: 'Invalid URL' };
+export async function handleStatsMessage(
+  message: {
+    type?: unknown;
+    username?: unknown;
+    token?: unknown;
+    forceRefresh?: unknown;
+  },
+  sender: { id?: string } | undefined,
+): Promise<{ handled: boolean; response?: unknown }> {
+  const runtimeId = chrome.runtime?.id;
+  if (!sender?.id || (runtimeId && sender.id !== runtimeId)) {
+    return { handled: false };
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(message.url);
-  } catch {
-    return { ok: false, networkError: true, message: 'Malformed URL' };
-  }
-
-  if (parsed.protocol !== 'https:' || !ALLOWED_BG_FETCH_HOSTS.has(parsed.hostname.toLowerCase())) {
-    return {
-      ok: false,
-      networkError: true,
-      message: `Blocked outbound request to disallowed host: ${parsed.hostname}`,
-    };
-  }
-
-  const method = message.method === 'POST' ? 'POST' : 'GET';
-  const safeHeaders: Record<string, string> = {};
-  if (message.headers && typeof message.headers === 'object' && !Array.isArray(message.headers)) {
-    for (const [k, v] of Object.entries(message.headers as Record<string, unknown>)) {
-      if (typeof v === 'string' && k.length <= 100 && v.length <= 2048) {
-        safeHeaders[k] = v;
-      }
-    }
-  }
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 10000);
-
-  try {
-    const res = await fetch(parsed.href, {
-      method,
-      headers: safeHeaders,
-      body: method === 'POST' && typeof message.body === 'string' ? message.body : undefined,
-      signal: controller.signal,
+  if (message.type === 'SLIMBAR_GET_LEETCODE') {
+    const response = await fetchLeetCode(message.username, {
+      forceRefresh: message.forceRefresh === true,
     });
-
-    const bodyText = await res.text();
-    const selectedHeaders: Record<string, string> = {};
-    for (const key of ['content-type', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'retry-after']) {
-      const val = res.headers.get(key);
-      if (val !== null) selectedHeaders[key] = val;
-    }
-
-    return {
-      ok: true,
-      status: res.status,
-      statusText: res.statusText,
-      headers: selectedHeaders,
-      body: bodyText,
-    };
-  } catch (err: any) {
-    const isAbort = err?.name === 'AbortError';
-    return {
-      ok: false,
-      networkError: true,
-      message: isAbort ? 'Request timed out' : err?.message || 'Network request failed',
-    };
-  } finally {
-    clearTimeout(timeoutId);
+    return { handled: true, response };
   }
+
+  if (message.type === 'SLIMBAR_GET_GITHUB') {
+    const response = await fetchGitHub(message.username, {
+      token: typeof message.token === 'string' ? message.token : undefined,
+      forceRefresh: message.forceRefresh === true,
+    });
+    return { handled: true, response };
+  }
+
+  return { handled: false };
 }
 
 export const KEY = 'mediaByTab';
@@ -580,11 +526,17 @@ export default defineBackground(() => {
       return true;
     }
 
-    // 13. BG_HTTP_FETCH (Proxy GitHub/LeetCode API requests through service worker to avoid page CORS)
-    if (message.type === 'BG_HTTP_FETCH') {
+    // 13. SLIMBAR_GET_LEETCODE / SLIMBAR_GET_GITHUB (cached stats in service worker)
+    if (message.type === 'SLIMBAR_GET_LEETCODE' || message.type === 'SLIMBAR_GET_GITHUB') {
+      const runtimeId = chrome.runtime?.id;
+      if (!sender?.id || (runtimeId && sender.id !== runtimeId)) {
+        return false;
+      }
       (async () => {
-        const res = await handleBackgroundHttpFetch(message);
-        sendResponse(res);
+        const res = await handleStatsMessage(message, sender);
+        if (res.handled) {
+          sendResponse(res.response);
+        }
       })();
       return true;
     }

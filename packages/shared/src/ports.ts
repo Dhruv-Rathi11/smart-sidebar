@@ -62,6 +62,49 @@ export interface HttpPort {
   fetch(url: string, init?: RequestInit): Promise<Response>;
 }
 
+export type StatsErrorCode =
+  | 'network'
+  | `http_${number}`
+  | 'not_found'
+  | 'rate_limited'
+  | 'bad_shape'
+  | 'no_username'
+  | 'invalid_username';
+
+export interface LeetCodeStatsData {
+  username: string;
+  solved: number;
+  easy: number;
+  medium: number;
+  hard: number;
+  streak?: number;
+  totalActiveDays?: number;
+  fetchedAt: number;
+}
+
+export interface GitHubStatsData {
+  username: string;
+  currentStreak: number;
+  longestStreak: number;
+  totalContributions: number;
+  fetchedAt: number;
+}
+
+export type StatsResult<T> =
+  | { ok: true; data: T; cached?: boolean; stale?: boolean }
+  | { ok: false; error: StatsErrorCode };
+
+export interface StatsPort {
+  getLeetCodeStats(
+    username: string,
+    options?: { forceRefresh?: boolean }
+  ): Promise<StatsResult<LeetCodeStatsData>>;
+  getGitHubStats(
+    username: string,
+    options?: { token?: string; forceRefresh?: boolean }
+  ): Promise<StatsResult<GitHubStatsData>>;
+}
+
 export interface PlatformInfo {
   kind: 'extension' | 'desktop';
   os: string;

@@ -10,19 +10,16 @@ import type {
   AuthPort,
   ShortcutPort,
   HttpPort,
+  StatsPort,
+  StatsResult,
+  LeetCodeStatsData,
+  GitHubStatsData,
   PlatformInfo,
 } from '@slimbar/shared';
 import type { PlatformPorts } from '@slimbar/ui';
 import { getManifestOAuthClientId, isGoogleClientIdConfigured } from '../config/oauth';
 
 declare const chrome: any;
-
-const BG_PROXY_HOSTS = new Set([
-  'api.github.com',
-  'leetcode.com',
-  'www.leetcode.com',
-  'leetcode-stats-api.herokuapp.com',
-]);
 
 export class ChromeStoragePort implements StoragePort {
   private resolveKey(key: string): { area: any; cleanKey: string } {
@@ -377,69 +374,52 @@ export class ChromeShortcutPort implements ShortcutPort {
 
 export class ChromeHttpPort implements HttpPort {
   async fetch(url: string, init?: RequestInit): Promise<Response> {
-    // Route GitHub and LeetCode API calls through the background service worker so content scripts
-    // avoid page-level CORS/CSP restrictions.
-    if (typeof window !== 'undefined' && typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
-      let parsed: URL | null = null;
-      try {
-        parsed = new URL(url);
-      } catch {
-        parsed = null;
-      }
+    return fetch(url, init);
+  }
+}
 
-      if (parsed && BG_PROXY_HOSTS.has(parsed.hostname.toLowerCase())) {
-        const plainHeaders: Record<string, string> = {};
-        if (init?.headers) {
-          if (init.headers instanceof Headers) {
-            init.headers.forEach((v, k) => {
-              plainHeaders[k] = v;
-            });
-          } else if (Array.isArray(init.headers)) {
-            for (const [k, v] of init.headers) {
-              plainHeaders[k] = v;
-            }
-          } else {
-            Object.assign(plainHeaders, init.headers);
-          }
-        }
-
-        const res = await new Promise<any>((resolve) => {
-          try {
-            chrome.runtime.sendMessage(
-              {
-                type: 'BG_HTTP_FETCH',
-                url: parsed!.href,
-                method: init?.method || 'GET',
-                headers: plainHeaders,
-                body: typeof init?.body === 'string' ? init.body : undefined,
-              },
-              (reply: any) => {
-                if (chrome.runtime?.lastError) {
-                  resolve({ ok: false, networkError: true, message: chrome.runtime.lastError.message });
-                } else {
-                  resolve(reply);
-                }
-              }
-            );
-          } catch (err: any) {
-            resolve({ ok: false, networkError: true, message: err?.message });
-          }
-        });
-
-        if (res && res.ok) {
-          return new Response(res.body ?? '', {
-            status: res.status ?? 200,
-            statusText: res.statusText ?? '',
-            headers: res.headers ?? {},
-          });
-        }
-        if (res && res.networkError) {
-          throw new TypeError(res.message || 'Background HTTP fetch failed');
-        }
-      }
+export class ChromeStatsPort implements StatsPort {
+  private sendStatsMessage<T>(payload: Record<string, unknown>): Promise<StatsResult<T>> {
+    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+      return Promise.resolve({ ok: false, error: 'network' });
     }
 
-    return fetch(url, init);
+    return new Promise<StatsResult<T>>((resolve) => {
+      try {
+        chrome.runtime.sendMessage(payload, (reply: StatsResult<T> | undefined) => {
+          if (chrome.runtime?.lastError || !reply || typeof reply !== 'object') {
+            resolve({ ok: false, error: 'network' });
+            return;
+          }
+          resolve(reply);
+        });
+      } catch {
+        resolve({ ok: false, error: 'network' });
+      }
+    });
+  }
+
+  getLeetCodeStats(
+    username: string,
+    options?: { forceRefresh?: boolean },
+  ): Promise<StatsResult<LeetCodeStatsData>> {
+    return this.sendStatsMessage<LeetCodeStatsData>({
+      type: 'SLIMBAR_GET_LEETCODE',
+      username,
+      forceRefresh: Boolean(options?.forceRefresh),
+    });
+  }
+
+  getGitHubStats(
+    username: string,
+    options?: { token?: string; forceRefresh?: boolean },
+  ): Promise<StatsResult<GitHubStatsData>> {
+    return this.sendStatsMessage<GitHubStatsData>({
+      type: 'SLIMBAR_GET_GITHUB',
+      username,
+      ...(options?.token ? { token: options.token } : {}),
+      forceRefresh: Boolean(options?.forceRefresh),
+    });
   }
 }
 
@@ -458,6 +438,7 @@ export function createChromePlatformPorts(initialMediaState: any = null): Platfo
     auth: new ChromeAuthPort(),
     shortcuts: new ChromeShortcutPort(),
     http: new ChromeHttpPort(),
+    stats: new ChromeStatsPort(),
     info: {
       kind: 'extension',
       os: 'web',

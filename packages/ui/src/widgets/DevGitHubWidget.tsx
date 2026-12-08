@@ -1,17 +1,37 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { StatsErrorCode } from '@slimbar/shared';
 import { WidgetProps } from '../registry/types';
-import {
-  getGitHubStats,
-  GitHubStreakResult,
-} from '../lib/github';
+import type { GitHubStreakResult } from '../lib/github';
+import { useDockExpanded, useStats } from '../platform/PlatformContext';
 import { getGitHubCache, setGitHubCache, watchGitHubCache } from '../lib/storage';
 
+const MANUAL_REFRESH_COOLDOWN_MS = 60_000;
+
+function formatStatsErrorMessage(error: StatsErrorCode): string {
+  switch (error) {
+    case 'no_username':
+      return 'Add your username';
+    case 'invalid_username':
+      return 'Invalid GitHub username';
+    case 'not_found':
+      return 'User not found';
+    case 'rate_limited':
+      return 'Temporarily rate-limited';
+    default:
+      return 'Temporarily unavailable';
+  }
+}
+
 export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
+  const statsPort = useStats();
+  const isDockExpanded = useDockExpanded();
   const [stats, setStats] = useState<GitHubStreakResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [usernameInput, setUsernameInput] = useState('');
   const [tokenInput, setTokenInput] = useState('');
   const [showConfig, setShowConfig] = useState(false);
+  const [cooldownNotice, setCooldownNotice] = useState<string | null>(null);
+  const lastManualRefreshRef = useRef<number>(0);
 
   const loadData = async (force: boolean = false) => {
     const cache = await getGitHubCache();
@@ -31,7 +51,7 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
     setUsernameInput(username);
     if (cache.token) setTokenInput(cache.token);
 
-    // Initial cache display
+    // Display local cached snapshot first
     if (cache.fetchedAt > 0) {
       setStats({
         username: cache.username,
@@ -40,14 +60,83 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
         totalContributions: cache.totalContributions,
         fetchedAt: cache.fetchedAt,
       });
+    } else {
+      setStats({
+        username,
+        currentStreak: 0,
+        longestStreak: 0,
+        totalContributions: 0,
+        fetchedAt: 0,
+      });
+    }
+
+    // Never hit the network when the bar is collapsed unless user manually refreshes
+    if (!force && !isDockExpanded) {
+      return;
+    }
+
+    if (force) {
+      const elapsed = Date.now() - lastManualRefreshRef.current;
+      if (lastManualRefreshRef.current > 0 && elapsed < MANUAL_REFRESH_COOLDOWN_MS) {
+        const waitSec = Math.ceil((MANUAL_REFRESH_COOLDOWN_MS - elapsed) / 1000);
+        setCooldownNotice(`Please wait ${waitSec}s before refreshing again.`);
+        return;
+      }
+      lastManualRefreshRef.current = Date.now();
+      setCooldownNotice(null);
+    }
+
+    if (!statsPort) {
+      return;
     }
 
     setLoading(true);
     try {
-      const res = await getGitHubStats(username, cache.token, force);
-      setStats(res);
-    } catch (err: any) {
-      console.warn('[SlimBar] GitHub widget error:', err);
+      const res = await statsPort.getGitHubStats(username, {
+        token: cache.token,
+        forceRefresh: force,
+      });
+
+      if (res.ok) {
+        const nextStats: GitHubStreakResult = {
+          username: res.data.username,
+          currentStreak: res.data.currentStreak,
+          longestStreak: res.data.longestStreak,
+          totalContributions: res.data.totalContributions,
+          fetchedAt: res.data.fetchedAt,
+          ...(res.stale
+            ? {
+                isOffline: true,
+                error: 'Temporarily unavailable — showing cached stats.',
+              }
+            : {}),
+        };
+        setStats(nextStats);
+        if (!res.stale) {
+          await setGitHubCache({
+            username: res.data.username,
+            currentStreak: res.data.currentStreak,
+            longestStreak: res.data.longestStreak,
+            totalContributions: res.data.totalContributions,
+            fetchedAt: res.data.fetchedAt,
+            token: cache.token,
+          });
+        }
+      } else {
+        const message = formatStatsErrorMessage(res.error);
+        const keepCache = res.error !== 'not_found' && cache.fetchedAt > 0;
+        setStats({
+          username,
+          currentStreak: keepCache ? cache.currentStreak : 0,
+          longestStreak: keepCache ? cache.longestStreak : 0,
+          totalContributions: keepCache ? cache.totalContributions : 0,
+          fetchedAt: keepCache ? cache.fetchedAt : 0,
+          rateLimited: res.error === 'rate_limited',
+          isOffline: res.error === 'network',
+          error: message,
+        });
+      }
+    } catch {
       setStats((prev) => ({
         username,
         currentStreak: prev?.currentStreak ?? 0,
@@ -55,7 +144,7 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
         totalContributions: prev?.totalContributions ?? 0,
         fetchedAt: prev?.fetchedAt ?? 0,
         isOffline: true,
-        error: err?.message || 'Failed to load GitHub stats.',
+        error: 'Temporarily unavailable',
       }));
     } finally {
       setLoading(false);
@@ -64,7 +153,7 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
 
   useEffect(() => {
     let isMounted = true;
-    loadData();
+    loadData(false);
 
     const unwatch = watchGitHubCache((newCache) => {
       if (isMounted && newCache) {
@@ -82,7 +171,7 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
       isMounted = false;
       if (typeof unwatch === 'function') unwatch();
     };
-  }, []);
+  }, [isDockExpanded, statsPort]);
 
   const handleSaveConfig = async (e: Event) => {
     e.preventDefault();
@@ -97,6 +186,8 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
       fetchedAt: 0, // Force fresh fetch
     });
 
+    lastManualRefreshRef.current = 0;
+    setCooldownNotice(null);
     setShowConfig(false);
     await loadData(true);
   };
@@ -206,7 +297,7 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
   // 2. Render Stats (Compact / Expanded)
   const isOffline = stats.isOffline;
   const isRateLimited = stats.rateLimited;
-  const errorText = stats.error;
+  const errorText = cooldownNotice || stats.error;
   const ageMinutes = stats.fetchedAt > 0 ? Math.floor((Date.now() - stats.fetchedAt) / 60000) : 0;
 
   return (
@@ -312,7 +403,7 @@ export function DevGitHubWidget({ size = 'compact' }: WidgetProps) {
             </span>
             {stats.fetchedAt > 0 && (
               <span style={{ flexShrink: 0 }}>
-                {ageMinutes > 0 ? `Cached ${ageMinutes}m ago` : 'Cached'}
+                {ageMinutes > 0 ? `Updated ${ageMinutes}m ago` : 'Updated just now'}
               </span>
             )}
           </div>

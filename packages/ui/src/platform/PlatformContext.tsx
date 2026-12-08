@@ -9,6 +9,7 @@ import type {
   AuthPort,
   ShortcutPort,
   HttpPort,
+  StatsPort,
   PlatformInfo,
 } from '@slimbar/shared';
 import { setActiveStoragePort } from '../lib/storage';
@@ -25,6 +26,8 @@ export interface PlatformPorts {
   auth: AuthPort;
   shortcuts?: ShortcutPort;
   http?: HttpPort;
+  stats?: StatsPort;
+  isDockExpanded?: boolean;
   info: PlatformInfo;
 }
 
@@ -89,4 +92,12 @@ export function useShortcuts(): ShortcutPort | undefined {
 
 export function useHttp(): HttpPort | undefined {
   return usePlatform().http;
+}
+
+export function useStats(): StatsPort | undefined {
+  return usePlatform().stats;
+}
+
+export function useDockExpanded(): boolean {
+  return usePlatform().isDockExpanded ?? true;
 }

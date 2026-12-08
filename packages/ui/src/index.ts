@@ -23,6 +23,11 @@ export * from './lib/pomodoro';
 export * from './lib/counters';
 export * from './lib/countdowns';
 export * from './lib/github';
+export {
+  ExperimentalLeetCodeProvider,
+  defaultLeetCodeProvider,
+  LEETCODE_CACHE_TTL_MS,
+} from './lib/leetcode/provider';
 export * from './lib/license';
 export * from './lib/jwt';
 export * from './lib/metrics';
